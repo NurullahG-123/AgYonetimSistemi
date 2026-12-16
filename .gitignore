@@ -1,0 +1,25 @@
+# Derleme çıktıları
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.user
+*.suo
+.vs/
+*.rsuser
+
+# Gizli ayarlar: bağlantı dizesi ve API anahtarları repoya YÜKLENMEZ.
+# Örnek için src/AgYonetim.UI/appsettings.example.json dosyasına bakın.
+appsettings.json
+appsettings.*.json
+!appsettings.example.json
+*.env
+.env
+
+# DevExpress lisans dosyaları
+DevExpress_License.txt
+licenses.licx
+
+# Dışa aktarılan raporlar
+*.xlsx
+*.pdf

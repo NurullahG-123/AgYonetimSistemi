@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/AgYonetim.DataAccess/AgYonetim.DataAccess.csproj" />
+    <Project Path="src/AgYonetim.Entities/AgYonetim.Entities.csproj" />
+  </Folder>
+</Solution>
