@@ -23,16 +23,18 @@ Kurumsal bir ağdaki cihazları, konumları, alt ağları ve cihazlar arası ba�
 ```
 AgYonetim.Entities    → Varlık sınıfları (domain modeli)         ✔
 AgYonetim.DataAccess  → EF Core DbContext, generic repository    ✔
-AgYonetim.Business    → Servisler, doğrulama, iş kuralları       (sırada)
+AgYonetim.Business    → Servisler, doğrulama, iş kuralları       ✔
 AgYonetim.UI          → DevExpress arayüzü                        (sırada)
 ```
 
-Bu aşamada:
-- `Device` soyut sınıfı ve ondan türeyen cihaz sınıfları (kalıtım, çok biçimlilik), `IMonitorable` arayüzü
-- `Location`, `Subnet`, `NetworkLink`, `Incident`, `PingLog` varlıkları
-- EF Core `AgYonetimContext` (TPH kalıtım eşlemesi, ilişkiler ve silme davranışları)
-- Generic `IRepository<T>` / `Repository<T>` ve özelleşmiş repository'ler
-- İlk çalıştırmada veritabanını oluşturan ve örnek veri yükleyen `DatabaseInitializer`
+### İş katmanı
+
+- **Doğrulama:** `IValidator<T>` ve `ValidatorBase<T>`. IPv4/MAC biçimi, ağ adresi, VLAN aralığı, türe özgü kurallar
+- **Servisler:** `ServiceBase<T>` (Template Method: doğrula → iş kuralı → kaydet) ve her varlık için türetilmiş servis
+- **İş kuralları:** benzersiz IP, IP'nin seçilen alt ağa ait olması, alt ağ çakışması, kullanımdaki konumun silinememesi, tekrar eden bağlantının engellenmesi
+- **İstisnalar:** `BusinessException`, `ValidationException`. SQL hata kodları kullanıcıya anlamlı mesaj olarak döner
+- **İzleme:** `MonitoringService` cihazlara paralel ICMP ping atar, durumu günceller, ölçümleri kaydeder, çevrimdışı olan cihaz için otomatik olay açar ve `DeviceStatusChanged` olayını tetikler
+- **Ayarlar:** bağlantı dizesi repoda olmayan `appsettings.json` dosyasından veya ortam değişkenlerinden okunur
 
 ## Derleme
 

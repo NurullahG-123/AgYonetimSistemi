@@ -1,0 +1,170 @@
+using AgYonetim.Business.Validation;
+using AgYonetim.DataAccess;
+using AgYonetim.Entities;
+
+namespace AgYonetim.Business.Services;
+
+public class LocationService : ServiceBase<Location>
+{
+    private readonly IRepository<Device> _devices;
+
+    public LocationService(IRepository<Location> repository, IRepository<Device> devices)
+        : base(repository, new LocationValidator())
+    {
+        _devices = devices;
+    }
+
+    protected override string EntityName => "Konum";
+
+    protected override void Normalize(Location e)
+    {
+        e.Name = e.Name.Trim();
+        e.Address = Trim(e.Address);
+        e.Description = Trim(e.Description);
+    }
+
+    protected override void CheckBusinessRules(Location e)
+    {
+        if (Repository.Any(x => x.Name == e.Name && x.Id != e.Id))
+            throw new BusinessException($"'{e.Name}' adında bir konum zaten var.");
+    }
+
+    protected override void CheckCanDelete(Location e)
+    {
+        var count = _devices.Count(d => d.LocationId == e.Id);
+        if (count > 0)
+            throw new BusinessException($"Bu konumda {count} cihaz kayıtlı. Önce cihazları başka konuma taşıyın veya silin.");
+    }
+}
+
+public class SubnetService : ServiceBase<Subnet>
+{
+    public SubnetService(IRepository<Subnet> repository) : base(repository, new SubnetValidator()) { }
+
+    protected override string EntityName => "Alt ağ";
+
+    protected override void Normalize(Subnet e)
+    {
+        e.Name = e.Name.Trim();
+        e.NetworkAddress = e.NetworkAddress.Trim();
+        e.Gateway = Trim(e.Gateway);
+        e.Description = Trim(e.Description);
+    }
+
+    protected override void CheckBusinessRules(Subnet e)
+    {
+        // Çakışan alt ağları engelle: iki ağdan küçük önekli olan diğerini kapsıyorsa çakışır.
+        foreach (var other in Repository.Find(x => x.Id != e.Id))
+        {
+            var prefix = Math.Min(e.PrefixLength, other.PrefixLength);
+            if (IpHelper.IsInSubnet(e.NetworkAddress, other.NetworkAddress, prefix))
+                throw new BusinessException($"{e.Cidr} alt ağı mevcut '{other.Name}' ({other.Cidr}) alt ağıyla çakışıyor.");
+        }
+    }
+}
+
+public class DeviceService : ServiceBase<Device>
+{
+    private readonly IRepository<Subnet> _subnets;
+
+    public DeviceService(IRepository<Device> repository, IRepository<Subnet> subnets)
+        : base(repository, new DeviceValidator())
+    {
+        _subnets = subnets;
+    }
+
+    protected override string EntityName => "Cihaz";
+
+    /// <summary>Kullanıcının seçebileceği cihaz türleri ve fabrika metotları.</summary>
+    public static readonly IReadOnlyDictionary<string, Func<Device>> DeviceFactories = new Dictionary<string, Func<Device>>
+    {
+        ["Router"] = () => new Router(),
+        ["Switch"] = () => new Switch(),
+        ["Firewall"] = () => new Firewall(),
+        ["Erişim Noktası"] = () => new AccessPoint(),
+        ["Sunucu"] = () => new Server()
+    };
+
+    public static Device Create(string deviceType) =>
+        DeviceFactories.TryGetValue(deviceType, out var factory)
+            ? factory()
+            : throw new ArgumentException($"Bilinmeyen cihaz türü: {deviceType}", nameof(deviceType));
+
+    protected override void Normalize(Device e)
+    {
+        e.Name = e.Name.Trim();
+        e.IpAddress = e.IpAddress.Trim();
+        e.MacAddress = Trim(e.MacAddress) is { } mac && IpHelper.IsValidMac(mac) ? IpHelper.NormalizeMac(mac) : Trim(e.MacAddress);
+        e.Manufacturer = Trim(e.Manufacturer);
+        e.Model = Trim(e.Model);
+        e.Notes = Trim(e.Notes);
+    }
+
+    protected override void CheckBusinessRules(Device e)
+    {
+        if (Repository.Any(x => x.IpAddress == e.IpAddress && x.Id != e.Id))
+            throw new BusinessException($"{e.IpAddress} IP adresi başka bir cihaza atanmış.");
+
+        if (e.SubnetId is int subnetId)
+        {
+            var subnet = _subnets.GetById(subnetId)
+                         ?? throw new BusinessException("Seçilen alt ağ bulunamadı.");
+            if (!IpHelper.IsInSubnet(e.IpAddress, subnet.NetworkAddress, subnet.PrefixLength))
+                throw new BusinessException($"{e.IpAddress} adresi seçilen {subnet.Cidr} alt ağına ait değil.");
+        }
+    }
+
+    public List<Device> GetByStatus(DeviceStatus status) => Execute(() => Repository.Find(d => d.Status == status));
+}
+
+public class NetworkLinkService : ServiceBase<NetworkLink>
+{
+    public NetworkLinkService(IRepository<NetworkLink> repository) : base(repository, new NetworkLinkValidator()) { }
+
+    protected override string EntityName => "Bağlantı";
+
+    protected override void Normalize(NetworkLink e) => e.Description = Trim(e.Description);
+
+    protected override void CheckBusinessRules(NetworkLink e)
+    {
+        bool duplicate = Repository.Any(x => x.Id != e.Id &&
+            ((x.SourceDeviceId == e.SourceDeviceId && x.TargetDeviceId == e.TargetDeviceId) ||
+             (x.SourceDeviceId == e.TargetDeviceId && x.TargetDeviceId == e.SourceDeviceId)));
+        if (duplicate)
+            throw new BusinessException("Bu iki cihaz arasında zaten bir bağlantı tanımlı.");
+    }
+}
+
+public class IncidentService : ServiceBase<Incident>
+{
+    public IncidentService(IRepository<Incident> repository) : base(repository, new IncidentValidator()) { }
+
+    protected override string EntityName => "Olay";
+
+    protected override void Normalize(Incident e)
+    {
+        e.Title = e.Title.Trim();
+        e.Description = Trim(e.Description);
+        if (e.Status == IncidentStatus.Cozuldu) e.ResolvedAt ??= DateTime.Now;
+        else e.ResolvedAt = null;
+    }
+
+    public List<Incident> GetOpen() => Execute(() => Repository.Find(i => i.Status != IncidentStatus.Cozuldu));
+
+    public void Resolve(Incident incident)
+    {
+        try
+        {
+            incident.Resolve();
+        }
+        catch (InvalidOperationException ex)
+        {
+            throw new BusinessException(ex.Message, ex);
+        }
+        Save(incident);
+    }
+
+    /// <summary>Cihaz için zaten açık bir otomatik olay var mı?</summary>
+    public bool HasOpenAutomaticIncident(int deviceId) =>
+        Execute(() => Repository.Any(i => i.DeviceId == deviceId && i.IsAutomatic && i.Status != IncidentStatus.Cozuldu));
+}
