@@ -8,13 +8,13 @@ using DevExpress.XtraEditors;
 
 namespace AgYonetim.UI.Modules;
 
-/// <summary>Olay (arıza) kayıtları + sağda seçili olayın ayrıntısı.</summary>
+/// <summary>Olay (arıza) kayıtları + sağda seçili olayın ayrıntısı ve yapay zeka önerisi.</summary>
 public class IncidentsModule : GridModuleBase<Incident>
 {
     private readonly CardPanel _detailCard = new("Olay ayrıntısı") { Dock = DockStyle.Fill, Margin = Padding.Empty };
     private readonly LabelControl _details = new();
     private readonly XtraScrollableControl _detailScroll = new() { Dock = DockStyle.Fill, Padding = new Padding(0, 0, 8, 0) };
-    private readonly SimpleButton? _resolveButton;
+    private readonly SimpleButton? _resolveButton, _aiButton;
     private Incident? _shown;
 
     public IncidentsModule(AppServices services) : base(services)
@@ -47,6 +47,12 @@ public class IncidentsModule : GridModuleBase<Incident>
             _resolveButton = AddCommand("Çözüldü", "icon%20builder/actions_checkcircled", ResolveSelected,
                 tooltip: "Seçili olayı çözüldü olarak işaretle");
             MoveCommandFirst(_resolveButton);
+            if (Session.Can(Permission.UseAi))
+            {
+                _aiButton = AddCommand("AI ile analiz et", "miscellaneous/ai", AnalyzeSelectedWithAiAsync,
+                    tooltip: "Kök neden ve çözüm önerisi için yapay zekaya gönder");
+                MoveCommandFirst(_aiButton);
+            }
         }
 
         View.RowStyle += (_, e) =>
@@ -104,6 +110,7 @@ public class IncidentsModule : GridModuleBase<Incident>
     protected override void OnSelectionChanged(Incident? item)
     {
         if (_resolveButton != null) _resolveButton.Enabled = item is { IsOpen: true };
+        if (_aiButton != null) _aiButton.Enabled = item != null;
         ShowDetails(item);
     }
 
@@ -132,6 +139,9 @@ public class IncidentsModule : GridModuleBase<Incident>
         if (!string.IsNullOrWhiteSpace(item.Description))
             html += $"<color={muted}>Açıklama</color><br>{Escape(item.Description)}<br><br>";
 
+        html += string.IsNullOrWhiteSpace(item.AiSuggestion)
+            ? (_aiButton != null ? $"<color={muted}>Yapay zeka önerisi için üstteki 'AI ile analiz et' düğmesini kullanın.</color>" : "")
+            : $"<b><color={Hex(Theme.Purple)}>✦ Yapay zeka önerisi</color></b><br>{Escape(Markdown.ToPlainText(item.AiSuggestion))}";
         _details.Text = html;
     }
 
@@ -150,5 +160,16 @@ public class IncidentsModule : GridModuleBase<Incident>
         }
         Ui.Run(FindForm(), () => Services.Incidents.Resolve(incident));
         RefreshData();
+    }
+
+    public async Task AnalyzeSelectedWithAiAsync()
+    {
+        if (Selected is not { } incident)
+        {
+            Ui.Info(FindForm(), "Lütfen analiz edilecek olayı seçin.");
+            return;
+        }
+        if (await Ui.RunAsync(this, () => Services.Ai.AnalyzeIncidentAsync(incident)))
+            RefreshData();
     }
 }

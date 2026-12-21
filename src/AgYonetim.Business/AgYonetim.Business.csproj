@@ -13,6 +13,10 @@
   </ItemGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="AgYonetim.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\AgYonetim.DataAccess\AgYonetim.DataAccess.csproj" />
   </ItemGroup>
 

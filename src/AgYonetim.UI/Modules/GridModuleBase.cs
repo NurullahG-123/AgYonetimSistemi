@@ -15,7 +15,7 @@ namespace AgYonetim.UI.Modules;
 
 /// <summary>
 /// GridControl tabanlı liste ekranlarının generic temeli. Listeleme, seçim, çift tıkla düzenleme,
-/// silme onayı ve komut düğmeleri burada; alt sınıflar yalnızca sütunları ve CRUD çağrılarını belirtir.
+/// silme onayı, komut düğmeleri ve dışa aktarma burada; alt sınıflar yalnızca sütunları ve CRUD çağrılarını belirtir.
 /// </summary>
 public abstract class GridModuleBase<T> : ModuleBase where T : BaseEntity
 {
@@ -42,6 +42,13 @@ public abstract class GridModuleBase<T> : ModuleBase where T : BaseEntity
         // Komutlar yalnızca yetkisi olan kullanıcıya gösterilir.
         _canEdit = EditPermission is { } edit && Session.Can(edit);
         AddCommand("Yenile", "icon%20builder/actions_refresh", RefreshData, tooltip: "Listeyi yenile (F5)");
+        if (Session.Can(Permission.ExportData))
+        {
+            AddMenuCommand("Dışa aktar", "export/export",
+                ("Excel (.xlsx)", "export/exporttoxlsx", () => Export("Excel dosyası|*.xlsx", "xlsx", p => Grid.ExportToXlsx(p))),
+                ("PDF", "export/exporttopdf", () => Export("PDF dosyası|*.pdf", "pdf", p => Grid.ExportToPdf(p))),
+                ("Yazdır / önizle", "print/preview", () => Ui.Run(FindForm(), () => Grid.ShowRibbonPrintPreview())));
+        }
         if (_canEdit)
         {
             _deleteButton = AddCommand("Sil", "icon%20builder/actions_trash", DeleteSelected, tooltip: "Seçili kaydı sil (Delete)");
@@ -238,5 +245,22 @@ public abstract class GridModuleBase<T> : ModuleBase where T : BaseEntity
             return;
         if (Ui.Run(FindForm(), () => DeleteItem(item)))
             RefreshData();
+    }
+
+    private void Export(string filter, string extension, Action<string> export)
+    {
+        using var dialog = new SaveFileDialog
+        {
+            Filter = filter,
+            FileName = $"{Title.Split(' ')[0]}_{DateTime.Now:yyyyMMdd_HHmm}.{extension}"
+        };
+        if (dialog.ShowDialog(FindForm()) != DialogResult.OK) return;
+
+        if (Ui.Run(FindForm(), () => export(dialog.FileName)) &&
+            Ui.Confirm(FindForm(), "Dosya kaydedildi. Şimdi açmak ister misiniz?"))
+        {
+            Ui.Run(FindForm(), () => System.Diagnostics.Process.Start(
+                new System.Diagnostics.ProcessStartInfo(dialog.FileName) { UseShellExecute = true }));
+        }
     }
 }

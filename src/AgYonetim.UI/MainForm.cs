@@ -117,7 +117,8 @@ public class MainForm : FluentDesignForm, IMessageFilter
             ("Alt Ağlar", "icon%20builder/business_world", typeof(SubnetsModule), Permission.ViewInventory),
             ("Bağlantılar", "icon%20builder/actions_hyperlink", typeof(LinksModule), Permission.ViewInventory));
         AddNavGroup("OPERASYON",
-            ("Olaylar", "icon%20builder/security_warning", typeof(IncidentsModule), Permission.ViewIncidents));
+            ("Olaylar", "icon%20builder/security_warning", typeof(IncidentsModule), Permission.ViewIncidents),
+            ("AI Asistan", "miscellaneous/ai", typeof(AiAssistantModule), Permission.UseAi));
         AddNavGroup("YÖNETİM",
             ("Kullanıcılar", "icon%20builder/actions_user", typeof(UsersModule), Permission.ManageUsers),
             ("Denetim Kaydı", "icon%20builder/business_report", typeof(AuditLogModule), Permission.ViewAuditLog));
@@ -167,6 +168,16 @@ public class MainForm : FluentDesignForm, IMessageFilter
         };
         _autoMonitor.CheckedChanged += (_, _) => ToggleAutoMonitor(_autoMonitor.Checked);
 
+        var ai = new BarStaticItem
+        {
+            Caption = _services.Ai.IsConfigured ? _services.Ai.ProviderName : "AI kapalı",
+            Alignment = BarItemLinkAlignment.Right,
+            Hint = _services.Ai.IsConfigured ? "Yapay zeka asistanı hazır" : "Gemini API anahtarı tanımlı değil",
+            PaintStyle = BarItemPaintStyle.CaptionGlyph
+        };
+        ai.ImageOptions.SvgImage = Theme.Svg("miscellaneous/ai");
+        ai.ImageOptions.SvgImageSize = new Size(16, 16);
+
         _themeToggle = new BarButtonItem { Alignment = BarItemLinkAlignment.Right, PaintStyle = BarItemPaintStyle.CaptionGlyph };
         _themeToggle.ImageOptions.SvgImageSize = new Size(16, 16);
         _themeToggle.ItemClick += (_, _) =>
@@ -202,11 +213,12 @@ public class MainForm : FluentDesignForm, IMessageFilter
         // Başlık çubuğundaki öğeler de yetkiye göre eklenir.
         var items = new List<BarItem>();
         if (Session.Can(Permission.RunMonitoring)) items.AddRange([_monitorStatus, _checkAll, _autoMonitor]);
+        if (Session.Can(Permission.UseAi)) items.Add(ai);
         items.Add(_themeToggle);
         items.Add(userMenu);
         _titleBar.Items.AddRange(items.ToArray());
         foreach (var item in items)
-            _titleBar.TitleItemLinks.Add(item, beginGroup: item == _checkAll || item == _themeToggle || item == userMenu);
+            _titleBar.TitleItemLinks.Add(item, beginGroup: item == _checkAll || item == ai || item == userMenu);
     }
 
     // ------------------------------------------------------------------ Oturum

@@ -3,6 +3,7 @@ using AgYonetim.Business;
 using AgYonetim.Business.Security;
 using AgYonetim.UI.Helpers;
 using DevExpress.LookAndFeel;
+using DevExpress.Utils.Menu;
 using DevExpress.XtraEditors;
 
 namespace AgYonetim.UI.Modules;
@@ -117,6 +118,32 @@ public abstract class ModuleBase : XtraUserControl
 
     protected SimpleButton AddCommand(string text, string icon, Func<Task> onClick, bool primary = false, string? tooltip = null) =>
         AddCommand(text, icon, () => { _ = onClick(); }, primary, tooltip);
+
+    /// <summary>Açılır menülü komut düğmesi (ör. Dışa aktar → Excel / PDF / Yazdır).</summary>
+    protected DropDownButton AddMenuCommand(string text, string icon, params (string Text, string Icon, Action OnClick)[] items)
+    {
+        var menu = new DXPopupMenu();
+        foreach (var (itemText, itemIcon, onClick) in items)
+        {
+            var item = new DXMenuItem(itemText, (_, _) => onClick());
+            item.ImageOptions.SvgImage = Theme.Svg(itemIcon);
+            item.ImageOptions.SvgImageSize = new Size(16, 16);
+            menu.Items.Add(item);
+        }
+        var button = new DropDownButton
+        {
+            Text = text,
+            Height = 34,
+            Margin = new Padding(8, 0, 0, 0),
+            AutoSize = true,
+            DropDownControl = menu,
+            ActAsDropDown = true
+        };
+        button.ImageOptions.SvgImage = Theme.Svg(icon);
+        button.ImageOptions.SvgImageSize = new Size(16, 16);
+        _commands.Controls.Add(button);
+        return button;
+    }
 
     /// <summary>Son eklenen düğmeyi komut çubuğunun başına taşır.</summary>
     protected void MoveCommandFirst(Control command) => _commands.Controls.SetChildIndex(command, 0);

@@ -5,4 +5,7 @@
     <Project Path="src/AgYonetim.Entities/AgYonetim.Entities.csproj" />
     <Project Path="src/AgYonetim.UI/AgYonetim.UI.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AgYonetim.Tests/AgYonetim.Tests.csproj" />
+  </Folder>
 </Solution>

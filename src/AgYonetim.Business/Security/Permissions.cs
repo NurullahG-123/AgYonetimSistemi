@@ -13,6 +13,8 @@ public enum Permission
     ViewIncidents,
     ManageIncidents,
     RunMonitoring,
+    UseAi,
+    ExportData,
     ManageUsers,
     ViewAuditLog
 }
@@ -27,7 +29,7 @@ public static class RolePermissions
         [UserRole.Operator] =
         [
             Permission.ViewDashboard, Permission.ViewInventory, Permission.EditInventory, Permission.ViewIncidents,
-            Permission.ManageIncidents, Permission.RunMonitoring
+            Permission.ManageIncidents, Permission.RunMonitoring, Permission.UseAi, Permission.ExportData
         ],
         [UserRole.Yonetici] = [.. Enum.GetValues<Permission>()]
     };

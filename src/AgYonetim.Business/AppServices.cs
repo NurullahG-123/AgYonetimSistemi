@@ -1,3 +1,4 @@
+using AgYonetim.Business.AI;
 using AgYonetim.Business.Security;
 using AgYonetim.Business.Services;
 using AgYonetim.DataAccess;
@@ -18,13 +19,14 @@ public class AppServices
     public IncidentService Incidents { get; }
     public MonitoringService Monitoring { get; }
     public DashboardService Dashboard { get; }
+    public NetworkAiService Ai { get; }
     public UserSession Session { get; } = new();
     public AuthService Auth { get; }
     public AuditService Audit { get; }
 
     private readonly IDbContextFactory _factory;
 
-    public AppServices(AppSettings settings)
+    public AppServices(AppSettings settings, IAiAssistant? assistant = null)
     {
         Settings = settings;
         _factory = new DbContextFactory(settings.ConnectionString);
@@ -48,6 +50,8 @@ public class AppServices
         Monitoring = new MonitoringService(deviceRepo, pingRepo, Incidents, Session, settings.PingTimeoutMs);
         Dashboard = new DashboardService(deviceRepo, incidentRepo, Session);
 
+        assistant ??= new GeminiAssistant(settings.GeminiApiKey, settings.GeminiModel);
+        Ai = new NetworkAiService(assistant, deviceRepo, linkRepo, Incidents, pingRepo, Session, Audit, settings.ShareIpAddressesWithAi);
     }
 
     /// <summary>Veritabanını oluşturur/yükseltir ve örnek verileri yükler.</summary>

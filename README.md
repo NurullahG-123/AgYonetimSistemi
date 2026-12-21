@@ -1,6 +1,6 @@
 # Ağ Yönetim Sistemi
 
-Kurumsal bir ağdaki **cihazları, konumları, alt ağları ve cihazlar arası bağlantıları** yöneten, cihazlara **ping atarak durumlarını izleyen** ve arızalar için **olay kaydı** tutan, kullanıcı girişi ve rol tabanlı yetkilendirmeye sahip bir Windows masaüstü uygulaması.
+Kurumsal bir ağdaki **cihazları, konumları, alt ağları ve cihazlar arası bağlantıları** yöneten, cihazlara **ping atarak durumlarını izleyen**, arızalar için **olay kaydı** tutan ve **yapay zeka asistanı** ile sorun giderme önerisi üreten bir Windows masaüstü uygulaması.
 
 > Nesne Tabanlı Programlama dersi dönem projesi (bireysel).
 
@@ -13,15 +13,18 @@ Kurumsal bir ağdaki **cihazları, konumları, alt ağları ve cihazlar arası b
 | **Konumlar / Alt Ağlar** | CRUD. Alt ağ çakışma kontrolü, ağ adresi ve ağ geçidi doğrulaması, kullanılabilir host sayısı hesabı |
 | **Bağlantılar** | Cihazlar arası topoloji (Ethernet, Fiber, Kablosuz, VPN). Kendine ve tekrar eden bağlantı engellenir |
 | **İzleme** | Tüm cihazlara paralel ICMP ping, otomatik izleme zamanlayıcısı, durum değişince bildirim, çevrimdışı olan cihaz için **otomatik olay kaydı** |
-| **Olaylar** | Arıza kayıtları, önem/durum takibi, "Çözüldü" işaretleme, sağda olay ayrıntı paneli |
+| **Olaylar** | Arıza kayıtları, önem/durum takibi, "Çözüldü" işaretleme, **AI ile analiz** (kök neden + çözüm adımları olaya kaydedilir) |
+| **AI Asistan** | Ağın güncel envanteri, bağlantıları ve açık olayları bağlam olarak gönderilen sohbet asistanı; tek tıkla "Ağ sağlık özeti" |
+| **Rapor** | Her listeyi Excel (XLSX) ve PDF olarak dışa aktarma, yazdırma önizlemesi |
 | **Güvenlik** | Kullanıcı girişi, rol tabanlı yetki (Yönetici / Operatör / İzleyici), PBKDF2 parola özeti, hesap kilitleme, oturum zaman aşımı, denetim kaydı |
 | **Kullanıcılar** | Yönetici; kullanıcı ekler, rol atar, devre dışı bırakır, parola sıfırlar. **Denetim Kaydı** ekranında girişler ve tüm değişiklikler görülür |
 
 ## Kullanılan teknolojiler
 
 - **Visual Studio 2026**, **C#**, **.NET 10** (Windows Forms)
-- **DevExpress WinForms 26.1**: FluentDesignForm + AccordionControl (hamburger menü), WXI teması (açık/koyu), GridControl, LayoutControl, LookUpEdit, ChartControl, AlertControl, SplashScreenManager
+- **DevExpress WinForms 26.1**: FluentDesignForm + AccordionControl (hamburger menü), WXI teması (açık/koyu), GridControl, LayoutControl, LookUpEdit, ChartControl, AlertControl, SplashScreenManager, Excel/PDF dışa aktarma ve yazdırma
 - **SQL Server LocalDB** + **Entity Framework Core 10** (Code First, `EnsureCreated`)
+- **Google Gemini API**: `HttpClient` ile REST çağrısı (yapay zeka asistanı ve olay analizi)
 - **System.Net.NetworkInformation.Ping**: cihaz erişilebilirlik kontrolü
 
 ## Mimari
@@ -30,7 +33,7 @@ Uygulama katmanlı yapıdadır. Her katman yalnızca bir alttakini tanır:
 
 ```
 AgYonetim.UI          → DevExpress formları ve modüller (arayüz)
-AgYonetim.Business    → Servisler, doğrulama, iş kuralları, yetki/oturum, izleme
+AgYonetim.Business    → Servisler, doğrulama, iş kuralları, yetki/oturum, izleme, yapay zeka
 AgYonetim.DataAccess  → EF Core DbContext, generic repository
 AgYonetim.Entities    → Varlık sınıfları (domain modeli)
 ```
@@ -41,11 +44,11 @@ AgYonetim.Entities    → Varlık sınıfları (domain modeli)
 |---|---|
 | **Kalıtım** | `Device` soyut sınıfından `Router`, `Switch`, `Firewall`, `AccessPoint`, `Server`; `BaseEntity` tüm varlıkların atası; `ServiceBase<T>`, `ValidatorBase<T>`, `GridModuleBase<T>`, `EditFormBase` |
 | **Çok biçimlilik** | `Device.DeviceType` (abstract), `GetDetails()` ve `OutageSeverity` (virtual/override); arayüzde tüm cihazlar tek bir `List<Device>` içinde listelenir |
-| **Soyut sınıf / arayüz** | `IMonitorable`, `IRepository<T>`, `IValidator<T>`, `ICrudService<T>`, `IDbContextFactory` |
+| **Soyut sınıf / arayüz** | `IMonitorable`, `IRepository<T>`, `IValidator<T>`, `ICrudService<T>`, `IAiAssistant`, `IDbContextFactory` |
 | **Kapsülleme** | `Subnet.PrefixLength` setter'ında aralık kontrolü, `Incident.Resolve()` durum geçişi, `private` alanlar ve salt okunur hesaplanan özellikler (`Cidr`, `UsableHostCount`, `IsOpen`) |
 | **Generic yapılar** | `Repository<T>`, `ServiceBase<T>`, `GridModuleBase<T>`, `Ui.FillEnum<T>()` |
 | **Koleksiyonlar** | `List<T>`, `Dictionary<string, Func<Device>>` (cihaz fabrikası), LINQ gruplamaları (pano istatistikleri) |
-| **İstisna yönetimi** | `BusinessException`, `ValidationException`, `AuthorizationException`; `ServiceBase.Execute` SQL hata kodlarını anlamlı mesajlara çevirir; arayüzde `Ui.Run` / `Ui.RunAsync` |
+| **İstisna yönetimi** | `BusinessException`, `ValidationException`, `AiException`; `ServiceBase.Execute` SQL hata kodlarını anlamlı mesajlara çevirir; arayüzde `Ui.Run` / `Ui.RunAsync` |
 | **Tasarım kalıpları** | Template Method (`ServiceBase.Save`, `EditFormBase`), Repository, Factory (`DeviceService.Create`), Observer (`MonitoringService.DeviceStatusChanged` olayı) |
 
 ## Veritabanı tasarımı
@@ -88,7 +91,24 @@ erDiagram
 
 Terminalden çalıştırmak için: `dotnet run --project src\AgYonetim.UI`
 
-> `appsettings.json` `.gitignore` ile repodan hariç tutulur; bağlantı dizesi repoya yüklenmez.
+### Testler
+
+`tests/AgYonetim.Tests` projesinde 106 otomatik test (xUnit) bulunur. Veritabanı testleri her çalıştırmada LocalDB üzerinde **ayrı bir test veritabanı** oluşturur ve sonunda siler; asıl veritabanına dokunulmaz.
+
+```
+dotnet test
+```
+
+### Yapay zeka ayarı
+
+1. [Google AI Studio](https://aistudio.google.com/apikey) üzerinden ücretsiz bir Gemini API anahtarı alın.
+2. Anahtarı aşağıdaki yollardan biriyle tanımlayın:
+   - `appsettings.json` → `"Gemini": { "ApiKey": "..." }`, **veya**
+   - ortam değişkeni: `setx GEMINI_API_KEY "anahtarınız"` (sonra Visual Studio'yu yeniden başlatın).
+3. Model adı `Gemini:Model` ile değiştirilebilir (varsayılan `gemini-3.5-flash`).
+
+> `appsettings.json` `.gitignore` ile repodan hariç tutulur. API anahtarı ve bağlantı dizesi repoya yüklenmez.
+> Gizlilik için IP adresleri yapay zekaya gönderilmeden önce `[IP gizli]` olarak maskelenir; göndermek için `"Gemini": { "ShareIpAddresses": true }`.
 
 ## Güvenlik
 
@@ -102,13 +122,13 @@ Terminalden çalıştırmak için: `dotnet run --project src\AgYonetim.UI`
 | **Oturum** | 15 dakika işlem yapılmazsa oturum kapanır (`Security:IdleTimeoutMinutes`); **Ctrl+L** ile hemen kilitlenir |
 | **Denetim kaydı** | Girişler, başarısız denemeler, kilitlenmeler, kullanıcı işlemleri ve tüm ekle/güncelle/sil işlemleri kullanıcı adıyla kaydedilir. Parolalar kaydedilmez |
 | **SQL enjeksiyonu** | Tüm sorgular EF Core LINQ ile parametreli; kullanıcı girdisi içeren ham SQL yoktur |
-| **Gizli bilgiler** | Bağlantı dizesi gibi ayarlar repoya girmeyen `appsettings.json` dosyasında tutulur |
+| **Gizli bilgiler** | API anahtarı repoya girmez, URL'de değil HTTP başlığında gönderilir; model adı URL'ye eklenmeden önce doğrulanır |
 
 | Yetki | İzleyici | Operatör | Yönetici |
 |---|:-:|:-:|:-:|
 | Pano (toplu sayılar) | ✔ | ✔ | ✔ |
 | Cihaz / konum / alt ağ / bağlantı görme ve düzenleme | | ✔ | ✔ |
-| Olaylar ve izleme (ping) | | ✔ | ✔ |
+| Olaylar, izleme (ping), AI asistan, dışa aktarma | | ✔ | ✔ |
 | Kullanıcı yönetimi, denetim kaydı | | | ✔ |
 
 ## Kullanım ipuçları
@@ -116,9 +136,10 @@ Terminalden çalıştırmak için: `dotnet run --project src\AgYonetim.UI`
 - Başlık çubuğundaki **Tümünü kontrol et** tüm cihazlara ping atar. Örnek verilerdeki `127.0.0.1` ve genel DNS sunucuları (`8.8.8.8`, `8.8.4.4`, `1.1.1.1`, `9.9.9.9`) gerçekten yanıt verir, diğerleri çevrimdışı görünür ve otomatik olay açılır.
 - Sağ üstteki kullanıcı menüsünden parolanızı değiştirebilir veya çıkış yapabilirsiniz.
 - Grid'de çift tıklama veya **Enter** düzenler, **Delete** siler; **Ctrl+N** yeni kayıt açar, **F5** listeyi yeniler.
+- Olaylar ekranında bir olay seçip **AI ile analiz et** düğmesine basın. Öneri, sağdaki olay ayrıntısı panelinde görünür ve veritabanına kaydedilir.
 - Başlık çubuğundaki **Koyu tema / Açık tema** düğmesi temayı değiştirir; seçim bir sonraki açılışta hatırlanır.
 - Sol menü, üstteki ☰ düğmesiyle daraltılabilir.
 
 ## Yapay zeka araçlarının kullanımı
 
-Bu projenin geliştirilmesinde kod yardımı için yapay zeka aracı (Claude Code) kullanılmıştır.
+Bu projenin geliştirilmesinde kod yardımı için yapay zeka aracı (Claude Code) kullanılmıştır. Uygulamanın kendi yapay zeka özelliği Google Gemini API ile sağlanır.
