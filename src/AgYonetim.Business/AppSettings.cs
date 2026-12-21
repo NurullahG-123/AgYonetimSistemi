@@ -15,6 +15,9 @@ public class AppSettings
     public int PingTimeoutMs { get; init; } = 1500;
     public int AutoMonitorIntervalSeconds { get; init; } = 60;
 
+    /// <summary>Bu kadar dakika işlem yapılmazsa oturum otomatik kapanır (0 = kapalı).</summary>
+    public int IdleTimeoutMinutes { get; init; } = 15;
+
     public static AppSettings Load(string baseDirectory)
     {
         var config = new ConfigurationBuilder()
@@ -29,7 +32,8 @@ public class AppSettings
         {
             ConnectionString = Get("ConnectionStrings:AgYonetim") ?? DefaultConnectionString,
             PingTimeoutMs = config.GetValue("Monitoring:PingTimeoutMs", 1500),
-            AutoMonitorIntervalSeconds = config.GetValue("Monitoring:AutoMonitorIntervalSeconds", 60)
+            AutoMonitorIntervalSeconds = config.GetValue("Monitoring:AutoMonitorIntervalSeconds", 60),
+            IdleTimeoutMinutes = Math.Clamp(config.GetValue("Security:IdleTimeoutMinutes", 15), 0, 240)
         };
     }
 }

@@ -1,4 +1,5 @@
 using System.Net.NetworkInformation;
+using AgYonetim.Business.Security;
 using AgYonetim.DataAccess;
 using AgYonetim.Entities;
 
@@ -20,22 +21,29 @@ public class MonitoringService
     private readonly DeviceRepository _devices;
     private readonly PingLogRepository _pingLogs;
     private readonly IncidentService _incidents;
+    private readonly UserSession _session;
     private readonly int _timeoutMs;
 
-    public MonitoringService(DeviceRepository devices, PingLogRepository pingLogs, IncidentService incidents, int timeoutMs)
+    public MonitoringService(DeviceRepository devices, PingLogRepository pingLogs, IncidentService incidents,
+        UserSession session, int timeoutMs)
     {
         _devices = devices;
         _pingLogs = pingLogs;
         _incidents = incidents;
+        _session = session;
         _timeoutMs = timeoutMs;
     }
 
     /// <summary>Bir cihazın durumu değiştiğinde tetiklenir.</summary>
     public event EventHandler<PingResult>? DeviceStatusChanged;
 
-    public DateTime? LastRunAt { get; private set; }
-
     public async Task<PingResult> CheckDeviceAsync(Device device, CancellationToken ct = default)
+    {
+        _session.Demand(Permission.RunMonitoring);
+        return await CheckCoreAsync(device, ct);
+    }
+
+    private async Task<PingResult> CheckCoreAsync(Device device, CancellationToken ct)
     {
         var oldStatus = device.Status;
         var (success, rtt) = await PingAsync(device.IpAddress, ct);
@@ -58,24 +66,28 @@ public class MonitoringService
 
     public async Task<List<PingResult>> CheckAllAsync(CancellationToken ct = default)
     {
+        _session.Demand(Permission.RunMonitoring);
         var devices = await Task.Run(() => _devices.GetAll(), ct);
         using var throttle = new SemaphoreSlim(MaxParallelPings);
 
         var tasks = devices.Select(async d =>
         {
             await throttle.WaitAsync(ct);
-            try { return await CheckDeviceAsync(d, ct); }
+            try { return await CheckCoreAsync(d, ct); }
             finally { throttle.Release(); }
         });
 
         var results = (await Task.WhenAll(tasks)).ToList();
-        LastRunAt = DateTime.Now;
         // 7 günden eski ölçümleri temizle ki tablo sınırsız büyümesin.
         await Task.Run(() => _pingLogs.DeleteOlderThan(DateTime.Now.AddDays(-7)), ct);
         return results;
     }
 
-    public List<PingLog> GetHistory(int deviceId, int count = 50) => _pingLogs.GetForDevice(deviceId, count);
+    public List<PingLog> GetHistory(int deviceId, int count = 50)
+    {
+        _session.Demand(Permission.ViewInventory);
+        return _pingLogs.GetForDevice(deviceId, count);
+    }
 
     private async Task<(bool Success, long? Rtt)> PingAsync(string ip, CancellationToken ct)
     {
@@ -96,7 +108,7 @@ public class MonitoringService
         if (_incidents.HasOpenAutomaticIncident(device.Id))
             return;
 
-        _incidents.Save(new Incident
+        _incidents.SaveAsSystem(new Incident
         {
             DeviceId = device.Id,
             Title = $"{device.Name} erişilemiyor",

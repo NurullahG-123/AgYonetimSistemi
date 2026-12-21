@@ -1,3 +1,4 @@
+using AgYonetim.Business.Security;
 using AgYonetim.DataAccess;
 using AgYonetim.Entities;
 
@@ -19,15 +20,19 @@ public class DashboardService
 {
     private readonly IRepository<Device> _devices;
     private readonly IRepository<Incident> _incidents;
+    private readonly UserSession _session;
 
-    public DashboardService(IRepository<Device> devices, IRepository<Incident> incidents)
+    public DashboardService(IRepository<Device> devices, IRepository<Incident> incidents, UserSession session)
     {
         _devices = devices;
         _incidents = incidents;
+        _session = session;
     }
 
+    /// <summary>Yalnızca toplu sayılar döner; tek tek cihaz bilgisi (IP, MAC vb.) içermez.</summary>
     public DashboardStats GetStats()
     {
+        _session.Demand(Permission.ViewDashboard);
         var devices = _devices.GetAll();
         var openIncidents = _incidents.Find(i => i.Status != IncidentStatus.Cozuldu);
         var latencies = devices.Where(d => d.LastLatencyMs.HasValue).Select(d => (double)d.LastLatencyMs!.Value).ToList();

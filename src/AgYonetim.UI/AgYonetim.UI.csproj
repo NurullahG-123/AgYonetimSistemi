@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <Nullable>enable</Nullable>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <AssemblyName>AgYonetim</AssemblyName>
+    <RootNamespace>AgYonetim.UI</RootNamespace>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+    <Product>Ağ Yönetim Sistemi</Product>
+    <Version>1.0.0</Version>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="DevExpress.Win" Version="26.1.7" />
+    <PackageReference Include="DevExpress.Win.Charts" Version="26.1.7" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AgYonetim.Business\AgYonetim.Business.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Gizli ayarlar dosyası repoda yoktur; varsa çıktı klasörüne kopyalanır. -->
+    <None Include="appsettings.json" Condition="Exists('appsettings.json')" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="appsettings.example.json" CopyToOutputDirectory="Never" />
+  </ItemGroup>
+
+</Project>

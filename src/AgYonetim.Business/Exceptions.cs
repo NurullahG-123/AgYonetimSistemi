@@ -21,3 +21,9 @@ public class ValidationException : BusinessException
         Errors = errors;
     }
 }
+
+/// <summary>Kullanıcının oturumu yoksa veya işlem için yetkisi yoksa fırlatılır.</summary>
+public class AuthorizationException : BusinessException
+{
+    public AuthorizationException(string message) : base(message) { }
+}

@@ -18,6 +18,8 @@ public class AgYonetimContext : DbContext
     public DbSet<NetworkLink> NetworkLinks => Set<NetworkLink>();
     public DbSet<Incident> Incidents => Set<Incident>();
     public DbSet<PingLog> PingLogs => Set<PingLog>();
+    public DbSet<AppUser> Users => Set<AppUser>();
+    public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)
     {
@@ -97,6 +99,26 @@ public class AgYonetimContext : DbContext
             e.HasOne(x => x.Device).WithMany(d => d.PingLogs)
                 .HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.DeviceId, x.CheckedAt });
+        });
+
+        // Not: Bu iki tablonun şeması DatabaseInitializer.SecuritySchemaSql ile aynı olmalıdır
+        // (eski sürümden yükseltilen veritabanlarında tablolar o betikle eklenir).
+        modelBuilder.Entity<AppUser>(e =>
+        {
+            e.ToTable("AppUsers");
+            e.Property(x => x.Username).HasMaxLength(50).IsRequired();
+            e.Property(x => x.FullName).HasMaxLength(100);
+            e.Property(x => x.PasswordHash).HasMaxLength(200).IsRequired();
+            e.HasIndex(x => x.Username).IsUnique();
+        });
+
+        modelBuilder.Entity<AuditLog>(e =>
+        {
+            e.ToTable("AuditLogs");
+            e.Property(x => x.Username).HasMaxLength(50).IsRequired();
+            e.Property(x => x.Action).HasMaxLength(60).IsRequired();
+            e.Property(x => x.Details).HasMaxLength(500);
+            e.HasIndex(x => x.CreatedAt);
         });
     }
 }

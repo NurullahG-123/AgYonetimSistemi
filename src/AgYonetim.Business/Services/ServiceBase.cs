@@ -1,3 +1,4 @@
+using AgYonetim.Business.Security;
 using AgYonetim.Business.Validation;
 using AgYonetim.DataAccess;
 using AgYonetim.Entities;
@@ -14,30 +15,62 @@ public interface ICrudService<T> where T : BaseEntity
     void Delete(T entity);
 }
 
+/// <summary>Servislerin ortak güvenlik bağımlılıkları: oturum (yetki denetimi) ve denetim kaydı.</summary>
+public sealed record SecurityContext(UserSession Session, AuditService Audit);
+
 /// <summary>
 /// Tüm CRUD servislerinin ortak iş akışı (Template Method):
-/// doğrula → iş kurallarını kontrol et → kaydet; veritabanı hatalarını anlaşılır mesajlara çevir.
+/// yetkiyi denetle → doğrula → iş kurallarını kontrol et → kaydet → denetim kaydı yaz;
+/// veritabanı hatalarını anlaşılır mesajlara çevir.
 /// </summary>
 public abstract class ServiceBase<T> : ICrudService<T> where T : BaseEntity
 {
     protected readonly IRepository<T> Repository;
+    protected readonly SecurityContext Security;
     private readonly IValidator<T> _validator;
+    private readonly Permission _readPermission;
+    private readonly Permission _writePermission;
 
-    protected ServiceBase(IRepository<T> repository, IValidator<T> validator)
+    protected ServiceBase(IRepository<T> repository, IValidator<T> validator, SecurityContext security,
+        Permission readPermission, Permission writePermission)
     {
         Repository = repository;
         _validator = validator;
+        Security = security;
+        _readPermission = readPermission;
+        _writePermission = writePermission;
     }
 
     /// <summary>Kullanıcıya gösterilen varlık adı, ör. "Cihaz".</summary>
     protected abstract string EntityName { get; }
 
-    public virtual List<T> GetAll() => Execute(() => Repository.GetAll());
+    /// <summary>Denetim kaydında kaydı tanıtan kısa metin.</summary>
+    protected virtual string Describe(T entity) => $"#{entity.Id}";
 
-    public virtual T? GetById(int id) => Execute(() => Repository.GetById(id));
+    public virtual List<T> GetAll()
+    {
+        Security.Session.Demand(_readPermission);
+        return Execute(() => Repository.GetAll());
+    }
+
+    public virtual T? GetById(int id)
+    {
+        Security.Session.Demand(_readPermission);
+        return Execute(() => Repository.GetById(id));
+    }
 
     public void Save(T entity)
     {
+        Security.Session.Demand(_writePermission);
+        SaveCore(entity);
+    }
+
+    /// <summary>Yetki denetimi olmadan kaydeder; yalnızca sistemin kendi işlemleri (ör. otomatik olay) içindir.</summary>
+    internal void SaveAsSystem(T entity) => SaveCore(entity);
+
+    private void SaveCore(T entity)
+    {
+        bool isNew = entity.IsNew;
         Normalize(entity);
         var errors = _validator.Validate(entity);
         if (errors.Count > 0)
@@ -49,16 +82,21 @@ public abstract class ServiceBase<T> : ICrudService<T> where T : BaseEntity
             if (entity.IsNew) Repository.Add(entity);
             else Repository.Update(entity);
         });
+        Security.Audit.Log($"{EntityName} {(isNew ? "eklendi" : "güncellendi")}", Describe(entity));
     }
 
     public void Delete(T entity)
     {
+        Security.Session.Demand(_writePermission);
         Execute(() =>
         {
             CheckCanDelete(entity);
             Repository.Delete(entity);
         });
+        Security.Audit.Log($"{EntityName} silindi", Describe(entity));
     }
+
+    protected void DemandRead() => Security.Session.Demand(_readPermission);
 
     /// <summary>Kaydetmeden önce boşlukları kırpma gibi düzeltmeler.</summary>
     protected virtual void Normalize(T entity) { }

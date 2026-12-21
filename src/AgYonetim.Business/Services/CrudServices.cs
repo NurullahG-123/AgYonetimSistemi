@@ -1,3 +1,4 @@
+using AgYonetim.Business.Security;
 using AgYonetim.Business.Validation;
 using AgYonetim.DataAccess;
 using AgYonetim.Entities;
@@ -8,13 +9,14 @@ public class LocationService : ServiceBase<Location>
 {
     private readonly IRepository<Device> _devices;
 
-    public LocationService(IRepository<Location> repository, IRepository<Device> devices)
-        : base(repository, new LocationValidator())
+    public LocationService(IRepository<Location> repository, IRepository<Device> devices, SecurityContext security)
+        : base(repository, new LocationValidator(), security, Permission.ViewInventory, Permission.EditInventory)
     {
         _devices = devices;
     }
 
     protected override string EntityName => "Konum";
+    protected override string Describe(Location e) => e.Name;
 
     protected override void Normalize(Location e)
     {
@@ -39,9 +41,11 @@ public class LocationService : ServiceBase<Location>
 
 public class SubnetService : ServiceBase<Subnet>
 {
-    public SubnetService(IRepository<Subnet> repository) : base(repository, new SubnetValidator()) { }
+    public SubnetService(IRepository<Subnet> repository, SecurityContext security)
+        : base(repository, new SubnetValidator(), security, Permission.ViewInventory, Permission.EditInventory) { }
 
     protected override string EntityName => "Alt ağ";
+    protected override string Describe(Subnet e) => $"{e.Name} ({e.Cidr})";
 
     protected override void Normalize(Subnet e)
     {
@@ -67,13 +71,14 @@ public class DeviceService : ServiceBase<Device>
 {
     private readonly IRepository<Subnet> _subnets;
 
-    public DeviceService(IRepository<Device> repository, IRepository<Subnet> subnets)
-        : base(repository, new DeviceValidator())
+    public DeviceService(IRepository<Device> repository, IRepository<Subnet> subnets, SecurityContext security)
+        : base(repository, new DeviceValidator(), security, Permission.ViewInventory, Permission.EditInventory)
     {
         _subnets = subnets;
     }
 
     protected override string EntityName => "Cihaz";
+    protected override string Describe(Device e) => $"{e.Name} ({e.IpAddress})";
 
     /// <summary>Kullanıcının seçebileceği cihaz türleri ve fabrika metotları.</summary>
     public static readonly IReadOnlyDictionary<string, Func<Device>> DeviceFactories = new Dictionary<string, Func<Device>>
@@ -113,15 +118,16 @@ public class DeviceService : ServiceBase<Device>
                 throw new BusinessException($"{e.IpAddress} adresi seçilen {subnet.Cidr} alt ağına ait değil.");
         }
     }
-
-    public List<Device> GetByStatus(DeviceStatus status) => Execute(() => Repository.Find(d => d.Status == status));
 }
 
 public class NetworkLinkService : ServiceBase<NetworkLink>
 {
-    public NetworkLinkService(IRepository<NetworkLink> repository) : base(repository, new NetworkLinkValidator()) { }
+    public NetworkLinkService(IRepository<NetworkLink> repository, SecurityContext security)
+        : base(repository, new NetworkLinkValidator(), security, Permission.ViewInventory, Permission.EditInventory) { }
 
     protected override string EntityName => "Bağlantı";
+    protected override string Describe(NetworkLink e) =>
+        e.SourceDevice != null && e.TargetDevice != null ? $"{e.SourceName} ⇄ {e.TargetName}" : $"cihaz #{e.SourceDeviceId} ⇄ #{e.TargetDeviceId}";
 
     protected override void Normalize(NetworkLink e) => e.Description = Trim(e.Description);
 
@@ -137,9 +143,11 @@ public class NetworkLinkService : ServiceBase<NetworkLink>
 
 public class IncidentService : ServiceBase<Incident>
 {
-    public IncidentService(IRepository<Incident> repository) : base(repository, new IncidentValidator()) { }
+    public IncidentService(IRepository<Incident> repository, SecurityContext security)
+        : base(repository, new IncidentValidator(), security, Permission.ViewIncidents, Permission.ManageIncidents) { }
 
     protected override string EntityName => "Olay";
+    protected override string Describe(Incident e) => e.Title;
 
     protected override void Normalize(Incident e)
     {
@@ -149,7 +157,11 @@ public class IncidentService : ServiceBase<Incident>
         else e.ResolvedAt = null;
     }
 
-    public List<Incident> GetOpen() => Execute(() => Repository.Find(i => i.Status != IncidentStatus.Cozuldu));
+    public List<Incident> GetOpen()
+    {
+        DemandRead();
+        return Execute(() => Repository.Find(i => i.Status != IncidentStatus.Cozuldu));
+    }
 
     public void Resolve(Incident incident)
     {

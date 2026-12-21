@@ -1,3 +1,4 @@
+using AgYonetim.Business.Security;
 using AgYonetim.Business.Services;
 using AgYonetim.DataAccess;
 
@@ -17,6 +18,9 @@ public class AppServices
     public IncidentService Incidents { get; }
     public MonitoringService Monitoring { get; }
     public DashboardService Dashboard { get; }
+    public UserSession Session { get; } = new();
+    public AuthService Auth { get; }
+    public AuditService Audit { get; }
 
     private readonly IDbContextFactory _factory;
 
@@ -25,6 +29,10 @@ public class AppServices
         Settings = settings;
         _factory = new DbContextFactory(settings.ConnectionString);
 
+        Audit = new AuditService(new AuditLogRepository(_factory), Session);
+        Auth = new AuthService(new UserRepository(_factory), Session, Audit);
+        var security = new SecurityContext(Session, Audit);
+
         var locationRepo = new Repository<Entities.Location>(_factory);
         var subnetRepo = new Repository<Entities.Subnet>(_factory);
         var deviceRepo = new DeviceRepository(_factory);
@@ -32,21 +40,22 @@ public class AppServices
         var incidentRepo = new IncidentRepository(_factory);
         var pingRepo = new PingLogRepository(_factory);
 
-        Locations = new LocationService(locationRepo, deviceRepo);
-        Subnets = new SubnetService(subnetRepo);
-        Devices = new DeviceService(deviceRepo, subnetRepo);
-        Links = new NetworkLinkService(linkRepo);
-        Incidents = new IncidentService(incidentRepo);
-        Monitoring = new MonitoringService(deviceRepo, pingRepo, Incidents, settings.PingTimeoutMs);
-        Dashboard = new DashboardService(deviceRepo, incidentRepo);
+        Locations = new LocationService(locationRepo, deviceRepo, security);
+        Subnets = new SubnetService(subnetRepo, security);
+        Devices = new DeviceService(deviceRepo, subnetRepo, security);
+        Links = new NetworkLinkService(linkRepo, security);
+        Incidents = new IncidentService(incidentRepo, security);
+        Monitoring = new MonitoringService(deviceRepo, pingRepo, Incidents, Session, settings.PingTimeoutMs);
+        Dashboard = new DashboardService(deviceRepo, incidentRepo, Session);
+
     }
 
-    /// <summary>Veritabanını oluşturur ve örnek verileri yükler.</summary>
-    public void InitializeDatabase()
+    /// <summary>Veritabanını oluşturur/yükseltir ve örnek verileri yükler.</summary>
+    public void InitializeDatabase(bool seedDemoData = true)
     {
         try
         {
-            DatabaseInitializer.Initialize(_factory);
+            DatabaseInitializer.Initialize(_factory, seedDemoData);
         }
         catch (Exception ex)
         {

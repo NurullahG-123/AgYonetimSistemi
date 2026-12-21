@@ -64,12 +64,6 @@ public class PingLogRepository : Repository<PingLog>
     protected override IQueryable<PingLog> Query(AgYonetimContext context) =>
         context.PingLogs.AsNoTracking().Include(p => p.Device);
 
-    public List<PingLog> GetRecent(int count)
-    {
-        using var context = ContextFactory.Create();
-        return Query(context).OrderByDescending(p => p.CheckedAt).Take(count).ToList();
-    }
-
     public List<PingLog> GetForDevice(int deviceId, int count)
     {
         using var context = ContextFactory.Create();
@@ -84,5 +78,44 @@ public class PingLogRepository : Repository<PingLog>
     {
         using var context = ContextFactory.Create();
         return context.PingLogs.Where(p => p.CheckedAt < threshold).ExecuteDelete();
+    }
+}
+
+public class UserRepository : Repository<AppUser>
+{
+    public UserRepository(IDbContextFactory factory) : base(factory) { }
+
+    /// <summary>Kullanıcı adı büyük/küçük harf duyarsız aranır (SQL Server varsayılan harmanlaması).</summary>
+    public AppUser? FindByUsername(string username)
+    {
+        using var context = ContextFactory.Create();
+        return context.Users.AsNoTracking().FirstOrDefault(u => u.Username == username);
+    }
+
+    /// <summary>Yalnızca giriş/kilit alanlarını günceller.</summary>
+    public void UpdateLoginState(AppUser user)
+    {
+        using var context = ContextFactory.Create();
+        context.Users.Where(u => u.Id == user.Id).ExecuteUpdate(s => s
+            .SetProperty(u => u.FailedLoginCount, user.FailedLoginCount)
+            .SetProperty(u => u.LockoutEnd, user.LockoutEnd)
+            .SetProperty(u => u.LastLoginAt, user.LastLoginAt));
+    }
+
+    public void UpdatePasswordHash(int userId, string hash)
+    {
+        using var context = ContextFactory.Create();
+        context.Users.Where(u => u.Id == userId).ExecuteUpdate(s => s.SetProperty(u => u.PasswordHash, hash));
+    }
+}
+
+public class AuditLogRepository : Repository<AuditLog>
+{
+    public AuditLogRepository(IDbContextFactory factory) : base(factory) { }
+
+    public List<AuditLog> GetRecent(int count)
+    {
+        using var context = ContextFactory.Create();
+        return context.AuditLogs.AsNoTracking().OrderByDescending(a => a.CreatedAt).ThenByDescending(a => a.Id).Take(count).ToList();
     }
 }

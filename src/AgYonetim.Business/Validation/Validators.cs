@@ -133,3 +133,19 @@ public class IncidentValidator : ValidatorBase<Incident>
             errors.Add("Açılış zamanı gelecekte olamaz.");
     }
 }
+
+public class UserValidator : ValidatorBase<AppUser>
+{
+    protected override void Validate(AppUser e, List<string> errors)
+    {
+        Required(e.Username, "Kullanıcı adı", errors, 50);
+        if (!string.IsNullOrWhiteSpace(e.Username) &&
+            !e.Username.All(c => char.IsAsciiLetterOrDigit(c) || c is '.' or '_' or '-'))
+            errors.Add("Kullanıcı adı yalnızca İngilizce harf, rakam, nokta, alt çizgi ve tire içerebilir.");
+        if (!string.IsNullOrWhiteSpace(e.Username) && e.Username.Trim().Length < 3)
+            errors.Add("Kullanıcı adı en az 3 karakter olmalıdır.");
+        MaxLength(e.FullName, "Ad soyad", 100, errors);
+        if (!Enum.IsDefined(e.Role))
+            errors.Add("Geçerli bir rol seçilmelidir.");
+    }
+}

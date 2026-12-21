@@ -38,3 +38,11 @@ public enum WifiBand
     GHz6 = 2,
     CiftBant = 3
 }
+
+/// <summary>Kullanıcı rolleri; her rolün yetkileri Business katmanındaki RolePermissions'ta tanımlıdır.</summary>
+public enum UserRole
+{
+    Izleyici = 0,
+    Operator = 1,
+    Yonetici = 2
+}

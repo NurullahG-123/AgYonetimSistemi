@@ -3,5 +3,6 @@
     <Project Path="src/AgYonetim.Business/AgYonetim.Business.csproj" />
     <Project Path="src/AgYonetim.DataAccess/AgYonetim.DataAccess.csproj" />
     <Project Path="src/AgYonetim.Entities/AgYonetim.Entities.csproj" />
+    <Project Path="src/AgYonetim.UI/AgYonetim.UI.csproj" />
   </Folder>
 </Solution>
