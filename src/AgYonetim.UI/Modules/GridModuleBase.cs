@@ -10,6 +10,7 @@ using DevExpress.XtraGrid;
 using DevExpress.XtraGrid.Columns;
 using DevExpress.XtraGrid.Views.Base;
 using DevExpress.XtraGrid.Views.Grid;
+using DevExpress.XtraPrinting;
 
 namespace AgYonetim.UI.Modules;
 
@@ -46,8 +47,8 @@ public abstract class GridModuleBase<T> : ModuleBase where T : BaseEntity
         {
             AddMenuCommand("Dışa aktar", "export/export",
                 ("Excel (.xlsx)", "export/exporttoxlsx", () => Export("Excel dosyası|*.xlsx", "xlsx", p => Grid.ExportToXlsx(p))),
-                ("PDF", "export/exporttopdf", () => Export("PDF dosyası|*.pdf", "pdf", p => Grid.ExportToPdf(p))),
-                ("Yazdır / önizle", "print/preview", () => Ui.Run(FindForm(), () => Grid.ShowRibbonPrintPreview())));
+                ("PDF", "export/exporttopdf", () => Export("PDF dosyası|*.pdf", "pdf", p => { using var link = CreatePrintLink(); link.ExportToPdf(p); })),
+                ("Yazdır / önizle", "print/preview", () => Ui.Run(FindForm(), () => CreatePrintLink().ShowRibbonPreview(LookAndFeel))));
         }
         if (_canEdit)
         {
@@ -245,6 +246,27 @@ public abstract class GridModuleBase<T> : ModuleBase where T : BaseEntity
             return;
         if (Ui.Run(FindForm(), () => DeleteItem(item)))
             RefreshData();
+    }
+
+    /// <summary>
+    /// PDF ve yazdırma için yatay A4 sayfa düzeni: üstte rapor başlığı, tarih ve kullanıcı, altta sayfa numarası.
+    /// </summary>
+    private PrintableComponentLink CreatePrintLink()
+    {
+        var link = new PrintableComponentLink(new PrintingSystem())
+        {
+            Component = Grid,
+            Landscape = true,
+            PaperKind = DevExpress.Drawing.Printing.DXPaperKind.A4,
+            Margins = new System.Drawing.Printing.Margins(40, 40, 80, 50)
+        };
+        var header = new PageHeaderArea(new[] { $"Ağ Yönetim Sistemi — {Title}", "", $"{DateTime.Now:dd.MM.yyyy HH:mm} · {Session.User?.DisplayName}" },
+            new DevExpress.Drawing.DXFont("Segoe UI", 11f, DevExpress.Drawing.DXFontStyle.Bold), BrickAlignment.Near);
+        var footer = new PageFooterArea(new[] { "", "", "Sayfa [Page #] / [Pages #]" },
+            new DevExpress.Drawing.DXFont("Segoe UI", 9f), BrickAlignment.Near);
+        link.PageHeaderFooter = new PageHeaderFooter(header, footer);
+        link.CreateDocument();
+        return link;
     }
 
     private void Export(string filter, string extension, Action<string> export)
