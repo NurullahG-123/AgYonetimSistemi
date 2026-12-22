@@ -105,7 +105,7 @@ dotnet test
 2. Anahtarı aşağıdaki yollardan biriyle tanımlayın:
    - `appsettings.json` → `"Gemini": { "ApiKey": "..." }`, **veya**
    - ortam değişkeni: `setx GEMINI_API_KEY "anahtarınız"` (sonra Visual Studio'yu yeniden başlatın).
-3. Model adı `Gemini:Model` ile değiştirilebilir (varsayılan `gemini-3.5-flash`).
+3. Model adı `Gemini:Model` ile değiştirilebilir (varsayılan `gemini-flash-lite-latest`).
 
 > `appsettings.json` `.gitignore` ile repodan hariç tutulur. API anahtarı ve bağlantı dizesi repoya yüklenmez.
 > Gizlilik için IP adresleri yapay zekaya gönderilmeden önce `[IP gizli]` olarak maskelenir; göndermek için `"Gemini": { "ShareIpAddresses": true }`.

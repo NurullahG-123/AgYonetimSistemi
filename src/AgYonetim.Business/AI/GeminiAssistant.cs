@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json.Nodes;
 
@@ -7,6 +7,10 @@ namespace AgYonetim.Business.AI;
 /// <summary>Google Gemini REST API'sini HttpClient ile çağıran asistan.</summary>
 public class GeminiAssistant : IAiAssistant
 {
+    /// <summary>Seçilen model yoğun olduğunda kullanılan, Google'ın güncel tuttuğu hafif model.</summary>
+    public const string FallbackModel = "gemini-flash-lite-latest";
+    private static readonly TimeSpan AttemptTimeout = TimeSpan.FromSeconds(25);
+
     private const string BaseUrl = "https://generativelanguage.googleapis.com/v1beta/models/";
 
     // HttpClient tek örnek olarak paylaşılır (her istekte yeni soket açılmasın).
@@ -34,7 +38,7 @@ public class GeminiAssistant : IAiAssistant
         if (!IsConfigured)
             throw new AiException("Gemini API anahtarı tanımlı değil. README'deki 'Yapay zeka ayarı' adımlarını uygulayın.");
 
-        var body = new JsonObject
+        JsonNode body = new JsonObject
         {
             ["systemInstruction"] = new JsonObject
             {
@@ -48,30 +52,53 @@ public class GeminiAssistant : IAiAssistant
             ["generationConfig"] = new JsonObject { ["temperature"] = 0.4 }
         };
 
-        // Model adı URL'ye eklendiği için yalnızca güvenli karakterlere izin verilir (yol enjeksiyonuna karşı).
-        if (!_model.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_'))
-            throw new AiException($"Geçersiz model adı: '{_model}'.");
+        // Seçilen model yoğunsa (503) veya geç kalırsa daha hafif yedek modelle bir kez daha denenir.
+        var models = new[] { _model, FallbackModel }.Distinct().ToArray();
+        for (var i = 0; ; i++)
+        {
+            var model = models[i];
+            var hasFallback = i < models.Length - 1;
 
-        using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}{_model}:generateContent")
-        {
-            Content = JsonContent.Create(body)
-        };
-        request.Headers.Add("x-goog-api-key", _apiKey);
+            // Model adı URL'ye eklendiği için yalnızca güvenli karakterlere izin verilir (yol enjeksiyonuna karşı).
+            if (!model.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '.' or '_'))
+                throw new AiException($"Geçersiz model adı: '{model}'.");
 
-        HttpResponseMessage response;
-        try
-        {
-            response = await _http.SendAsync(request, ct);
-        }
-        catch (HttpRequestException ex)
-        {
-            throw new AiException("Yapay zeka servisine ulaşılamadı. İnternet bağlantınızı kontrol edin.", ex);
-        }
-        catch (TaskCanceledException ex) when (!ct.IsCancellationRequested)
-        {
-            throw new AiException("Yapay zeka servisi zamanında yanıt vermedi.", ex);
-        }
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"{BaseUrl}{model}:generateContent")
+            {
+                Content = JsonContent.Create(body)
+            };
+            request.Headers.Add("x-goog-api-key", _apiKey);
 
+            using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            if (hasFallback) attemptCts.CancelAfter(AttemptTimeout);
+
+            HttpResponseMessage response;
+            try
+            {
+                response = await _http.SendAsync(request, attemptCts.Token);
+            }
+            catch (HttpRequestException ex)
+            {
+                throw new AiException("Yapay zeka servisine ulaşılamadı. İnternet bağlantınızı kontrol edin.", ex);
+            }
+            catch (OperationCanceledException ex) when (!ct.IsCancellationRequested)
+            {
+                if (hasFallback) continue;
+                throw new AiException("Yapay zeka servisi zamanında yanıt vermedi.", ex);
+            }
+
+            if (hasFallback && response.StatusCode == HttpStatusCode.ServiceUnavailable)
+            {
+                response.Dispose();
+                continue;
+            }
+
+            return await ReadResponseAsync(response, model, ct);
+        }
+    }
+
+    private static async Task<string> ReadResponseAsync(HttpResponseMessage response, string model, CancellationToken ct)
+    {
         using (response)
         {
             var json = JsonNode.Parse(await response.Content.ReadAsStringAsync(ct));
@@ -83,8 +110,9 @@ public class GeminiAssistant : IAiAssistant
                 {
                     HttpStatusCode.BadRequest or HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized
                         => new AiException($"API anahtarı veya istek geçersiz: {apiMessage}"),
-                    HttpStatusCode.NotFound => new AiException($"'{_model}' modeli bulunamadı. appsettings.json'daki Gemini:Model değerini kontrol edin."),
+                    HttpStatusCode.NotFound => new AiException($"'{model}' modeli bulunamadı. appsettings.json'daki Gemini:Model değerini kontrol edin."),
                     HttpStatusCode.TooManyRequests => new AiException("Ücretsiz kullanım kotası doldu, biraz sonra tekrar deneyin."),
+                    HttpStatusCode.ServiceUnavailable => new AiException("Yapay zeka servisi şu an çok yoğun, biraz sonra tekrar deneyin."),
                     _ => new AiException($"Yapay zeka servisi hata döndü ({(int)response.StatusCode}): {apiMessage}")
                 };
             }

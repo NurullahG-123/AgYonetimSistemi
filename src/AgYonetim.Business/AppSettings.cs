@@ -13,7 +13,7 @@ public class AppSettings
 
     public string ConnectionString { get; init; } = DefaultConnectionString;
     public string? GeminiApiKey { get; init; }
-    public string GeminiModel { get; init; } = "gemini-3.5-flash";
+    public string GeminiModel { get; init; } = "gemini-flash-lite-latest";
     public int PingTimeoutMs { get; init; } = 1500;
     public int AutoMonitorIntervalSeconds { get; init; } = 60;
 
@@ -38,7 +38,7 @@ public class AppSettings
             ConnectionString = Get("ConnectionStrings:AgYonetim") ?? DefaultConnectionString,
             // Ortam değişkeni GEMINI_API_KEY de kabul edilir.
             GeminiApiKey = Get("Gemini:ApiKey") ?? Get("GEMINI_API_KEY"),
-            GeminiModel = Get("Gemini:Model") ?? "gemini-3.5-flash",
+            GeminiModel = Get("Gemini:Model") ?? "gemini-flash-lite-latest",
             PingTimeoutMs = config.GetValue("Monitoring:PingTimeoutMs", 1500),
             AutoMonitorIntervalSeconds = config.GetValue("Monitoring:AutoMonitorIntervalSeconds", 60),
             ShareIpAddressesWithAi = config.GetValue("Gemini:ShareIpAddresses", false),

@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.Text;
 using AgYonetim.Business;
 using AgYonetim.Business.AI;
@@ -289,11 +289,36 @@ public class GeminiAssistantTests
     [InlineData(HttpStatusCode.Unauthorized, "API anahtarı")]
     [InlineData(HttpStatusCode.NotFound, "modeli bulunamadı")]
     [InlineData(HttpStatusCode.InternalServerError, "500")]
+    [InlineData(HttpStatusCode.ServiceUnavailable, "yoğun")]
     public async Task Hata_kodlari_anlasilir_mesaja_cevrilir(HttpStatusCode status, string expected)
     {
         var ai = new GeminiAssistant("k", "gemini-test", new HttpClient(new FakeHandler(status, """{"error":{"message":"x"}}""")));
         var ex = await Assert.ThrowsAsync<AiException>(() => ai.GenerateAsync("s", Question));
         Assert.Contains(expected, ex.Message);
+    }
+
+    private sealed class BusyThenOkHandler : HttpMessageHandler
+    {
+        public List<string> Urls { get; } = [];
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct)
+        {
+            Urls.Add(request.RequestUri!.ToString());
+            var busy = Urls.Count == 1;
+            var body = busy ? """{"error":{"message":"overloaded"}}""" : """{"candidates":[{"content":{"parts":[{"text":"tamam"}]}}]}""";
+            return Task.FromResult(new HttpResponseMessage(busy ? HttpStatusCode.ServiceUnavailable : HttpStatusCode.OK)
+            { Content = new StringContent(body, Encoding.UTF8, "application/json") });
+        }
+    }
+
+    [Fact]
+    public async Task Model_yogunsa_yedek_modelle_tekrar_denenir()
+    {
+        var handler = new BusyThenOkHandler();
+        var ai = new GeminiAssistant("k", "gemini-test", new HttpClient(handler));
+        Assert.Equal("tamam", await ai.GenerateAsync("s", Question));
+        Assert.Equal(2, handler.Urls.Count);
+        Assert.Contains(GeminiAssistant.FallbackModel, handler.Urls[1]);
     }
 
     [Theory]
