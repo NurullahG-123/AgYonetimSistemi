@@ -15,7 +15,7 @@ Kurumsal bir ağdaki **cihazları, konumları, alt ağları ve cihazlar arası b
 | **İzleme** | Tüm cihazlara paralel ICMP ping, otomatik izleme zamanlayıcısı, durum değişince bildirim, çevrimdışı olan cihaz için **otomatik olay kaydı** |
 | **Olaylar** | Arıza kayıtları, önem/durum takibi, "Çözüldü" işaretleme, **AI ile analiz** (kök neden + çözüm adımları olaya kaydedilir) |
 | **AI Asistan** | Ağın güncel envanteri, bağlantıları ve açık olayları bağlam olarak gönderilen sohbet asistanı; tek tıkla "Ağ sağlık özeti" |
-| **Rapor** | Her listeyi Excel (XLSX) ve PDF olarak dışa aktarma, yazdırma önizlemesi |
+| **Rapor** | Her listeyi Excel (XLSX) ve PDF olarak dışa aktarma (PDF: yatay A4, başlık, tarih, kullanıcı ve sayfa numarası), yazdırma önizlemesi |
 | **Güvenlik** | Kullanıcı girişi, rol tabanlı yetki (Yönetici / Operatör / İzleyici), PBKDF2 parola özeti, hesap kilitleme, oturum zaman aşımı, denetim kaydı |
 | **Kullanıcılar** | Yönetici; kullanıcı ekler, rol atar, devre dışı bırakır, parola sıfırlar. **Denetim Kaydı** ekranında girişler ve tüm değişiklikler görülür |
 
@@ -91,9 +91,20 @@ erDiagram
 
 Terminalden çalıştırmak için: `dotnet run --project src\AgYonetim.UI`
 
+### Kurulum dosyası (setup.exe)
+
+Kurulum paketi [Inno Setup 6](https://jrsoftware.org/isinfo.php) ile üretilir. Uygulama .NET çalışma zamanıyla birlikte (self-contained) paketlendiği için hedef bilgisayarda .NET kurulu olması gerekmez; yalnızca **SQL Server Express LocalDB** gerekir (yoksa kurulum sonunda uyarı verilir).
+
+```
+winget install JRSoftware.InnoSetup
+powershell -ExecutionPolicy Bypass -File installer\build-setup.ps1
+```
+
+Çıktı: `installer\Output\AgYonetimSistemi_Setup_1.0.0.exe`. Kurulum yönetici yetkisi istemez; masaüstü kısayolu isteğe bağlıdır ve Denetim Masası'ndan kaldırılabilir.
+
 ### Testler
 
-`tests/AgYonetim.Tests` projesinde 106 otomatik test (xUnit) bulunur. Veritabanı testleri her çalıştırmada LocalDB üzerinde **ayrı bir test veritabanı** oluşturur ve sonunda siler; asıl veritabanına dokunulmaz.
+`tests/AgYonetim.Tests` projesinde 108 otomatik test (xUnit) bulunur. Veritabanı testleri her çalıştırmada LocalDB üzerinde **ayrı bir test veritabanı** oluşturur ve sonunda siler; asıl veritabanına dokunulmaz.
 
 ```
 dotnet test

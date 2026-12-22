@@ -23,3 +23,7 @@ licenses.licx
 # Dışa aktarılan raporlar
 *.xlsx
 *.pdf
+
+# Kurulum paketi çıktıları
+publish/
+installer/Output/
