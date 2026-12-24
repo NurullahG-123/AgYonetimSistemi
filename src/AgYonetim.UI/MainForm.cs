@@ -161,7 +161,8 @@ public class MainForm : FluentDesignForm, IMessageFilter
 
         _autoMonitor = new BarToggleSwitchItem
         {
-            Caption = $"Otomatik izleme ({_services.Settings.AutoMonitorIntervalSeconds} sn)",
+            Caption = "Otomatik izleme\u00A0\u00A0\u00A0", // Durum metni uzayınca başlık çubuğu yazının sonunu kırpıyor; boşluklar pay bırakır.
+            Hint = $"Tüm cihazları {_services.Settings.AutoMonitorIntervalSeconds} saniyede bir kontrol eder",
             Alignment = BarItemLinkAlignment.Right
         };
         _autoMonitor.CheckedChanged += (_, _) => ToggleAutoMonitor(_autoMonitor.Checked);

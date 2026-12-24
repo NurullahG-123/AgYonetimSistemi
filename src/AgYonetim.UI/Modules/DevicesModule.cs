@@ -98,12 +98,12 @@ public class DevicesModule : GridModuleBase<Device>
             return;
         if (history.Count == 0) return;
 
-        var series = new Series(item.Name, ViewType.SplineArea) { ArgumentScaleType = ScaleType.DateTime };
+        var series = new Series(item.Name, ViewType.Area) { ArgumentScaleType = ScaleType.DateTime };
         foreach (var log in history.Where(l => l.Success))
             series.Points.Add(new SeriesPoint(log.CheckedAt, (double)(log.RoundtripMs ?? 0)));
         if (series.Points.Count == 0) return;
 
-        var view = (SplineAreaSeriesView)series.View;
+        var view = (AreaSeriesView)series.View;
         view.Color = Theme.Accent;
         view.Transparency = 200;
         view.Border.Visibility = DefaultBoolean.True;

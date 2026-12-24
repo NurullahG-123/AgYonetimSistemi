@@ -193,9 +193,9 @@ public class SnmpModule : ModuleBase
         logs = logs.Where(l => l.CpuPercent.HasValue).ToList();
         if (logs.Count == 0) return;
 
-        var series = new Series(device.Name, ViewType.SplineArea) { ArgumentScaleType = ScaleType.DateTime, CrosshairLabelPattern = "{A:g}  —  %{V:0.#}" };
+        var series = new Series(device.Name, ViewType.Area) { ArgumentScaleType = ScaleType.DateTime, CrosshairLabelPattern = "{A:g}  —  %{V:0.#}" };
         foreach (var log in logs) series.Points.Add(new SeriesPoint(log.CheckedAt, log.CpuPercent!.Value));
-        var view = (SplineAreaSeriesView)series.View;
+        var view = (AreaSeriesView)series.View;
         view.Color = view.Border.Color = Theme.Accent;
         view.Transparency = 200;
         view.Border.Visibility = DefaultBoolean.True;
