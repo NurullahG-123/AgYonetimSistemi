@@ -1,6 +1,7 @@
 using AgYonetim.Business.AI;
 using AgYonetim.Business.Security;
 using AgYonetim.Business.Services;
+using AgYonetim.Business.Snmp;
 using AgYonetim.DataAccess;
 
 namespace AgYonetim.Business;
@@ -18,6 +19,8 @@ public class AppServices
     public NetworkLinkService Links { get; }
     public IncidentService Incidents { get; }
     public MonitoringService Monitoring { get; }
+    public SnmpMonitoringService Snmp { get; }
+    public NetworkScanService Scanner { get; }
     public DashboardService Dashboard { get; }
     public NetworkAiService Ai { get; }
     public UserSession Session { get; } = new();
@@ -26,7 +29,7 @@ public class AppServices
 
     private readonly IDbContextFactory _factory;
 
-    public AppServices(AppSettings settings, IAiAssistant? assistant = null)
+    public AppServices(AppSettings settings, IAiAssistant? assistant = null, ISnmpClient? snmpClient = null)
     {
         Settings = settings;
         _factory = new DbContextFactory(settings.ConnectionString);
@@ -47,7 +50,10 @@ public class AppServices
         Devices = new DeviceService(deviceRepo, subnetRepo, security);
         Links = new NetworkLinkService(linkRepo, security);
         Incidents = new IncidentService(incidentRepo, security);
-        Monitoring = new MonitoringService(deviceRepo, pingRepo, Incidents, Session, settings.PingTimeoutMs);
+        snmpClient ??= new SnmpClient(settings.SnmpTimeoutMs);
+        Snmp = new SnmpMonitoringService(snmpClient, new SnmpLogRepository(_factory), Session);
+        Scanner = new NetworkScanService(Devices, deviceRepo, snmpClient, security, settings.PingTimeoutMs);
+        Monitoring = new MonitoringService(deviceRepo, pingRepo, Incidents, Snmp, Session, settings.PingTimeoutMs);
         Dashboard = new DashboardService(deviceRepo, incidentRepo, Session);
 
         assistant ??= new GeminiAssistant(settings.GeminiApiKey, settings.GeminiModel);

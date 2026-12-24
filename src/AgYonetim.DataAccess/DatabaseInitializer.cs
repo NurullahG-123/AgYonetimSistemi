@@ -16,6 +16,7 @@ public static class DatabaseInitializer
         {
             context.Database.EnsureCreated();
             EnsureSecuritySchema(context);
+            context.Database.ExecuteSqlRaw(MonitoringSchemaSql);
         }
         if (seedDemoData)
             SeedDemoNetwork(factory);
@@ -60,6 +61,32 @@ public static class DatabaseInitializer
             CONSTRAINT [PK_AuditLogs] PRIMARY KEY ([Id])
         );
         CREATE INDEX [IX_AuditLogs_CreatedAt] ON [AuditLogs] ([CreatedAt]);
+        """;
+
+    /// <summary>Topoloji haritası ve SNMP izleme sürümünün ekledikleri; yalnızca eksik olanlar oluşturulur.</summary>
+    internal const string MonitoringSchemaSql = """
+        IF COL_LENGTH(N'dbo.Devices', N'SnmpEnabled') IS NULL
+            ALTER TABLE [Devices] ADD
+                [SnmpEnabled] bit NOT NULL CONSTRAINT [DF_Devices_SnmpEnabled] DEFAULT 0,
+                [SnmpCommunity] nvarchar(64) NULL,
+                [SnmpPort] int NOT NULL CONSTRAINT [DF_Devices_SnmpPort] DEFAULT 161,
+                [MapX] float NULL,
+                [MapY] float NULL;
+        IF OBJECT_ID(N'dbo.SnmpLogs', N'U') IS NULL
+        BEGIN
+            CREATE TABLE [SnmpLogs] (
+                [Id] int NOT NULL IDENTITY,
+                [DeviceId] int NOT NULL,
+                [CheckedAt] datetime2 NOT NULL,
+                [CpuPercent] float NULL,
+                [InMbps] float NULL,
+                [OutMbps] float NULL,
+                [CreatedAt] datetime2 NOT NULL,
+                CONSTRAINT [PK_SnmpLogs] PRIMARY KEY ([Id]),
+                CONSTRAINT [FK_SnmpLogs_Devices_DeviceId] FOREIGN KEY ([DeviceId]) REFERENCES [Devices] ([Id]) ON DELETE CASCADE
+            );
+            CREATE INDEX [IX_SnmpLogs_DeviceId_CheckedAt] ON [SnmpLogs] ([DeviceId], [CheckedAt]);
+        END
         """;
 
     // ------------------------------------------------------------------ Örnek veriler

@@ -2,7 +2,7 @@
 ; Derlemek için: installer\build-setup.ps1 (önce uygulamayı yayımlar, sonra setup.exe üretir)
 
 #define AppName "Ağ Yönetim Sistemi"
-#define AppVersion "1.0.0"
+#define AppVersion "1.1.0"
 #define AppExe "AgYonetim.exe"
 #define PublishDir "..\publish\win-x64"
 

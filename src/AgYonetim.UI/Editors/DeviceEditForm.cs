@@ -28,6 +28,10 @@ public class DeviceEditForm : EditFormBase
     private readonly ImageComboBoxEdit _status = Ui.CreateEnumEditor<DeviceStatus>();
     private readonly MemoEdit _notes = new();
 
+    private readonly CheckEdit _snmpEnabled = new() { Text = "SNMP v2c ile izle (port, CPU, trafik)" };
+    private readonly TextEdit _snmpCommunity = new();
+    private readonly SpinEdit _snmpPort = NewSpin(1, 65535);
+
     // Router
     private readonly ComboBoxEdit _routingProtocol = new();
     private readonly SpinEdit _wanPorts = NewSpin(0, 16);
@@ -49,7 +53,7 @@ public class DeviceEditForm : EditFormBase
     private readonly Dictionary<string, LayoutControlGroup> _typeGroups = new();
 
     public DeviceEditForm(DeviceService service, List<Location> locations, List<Subnet> subnets, Device? existing)
-        : base(existing == null ? "Yeni Cihaz" : $"Cihazı Düzenle - {existing.DeviceType}", 600, 640)
+        : base(existing == null ? "Yeni Cihaz" : $"Cihazı Düzenle - {existing.DeviceType}", 600, 720)
     {
         _service = service;
         _existing = existing;
@@ -83,6 +87,10 @@ public class DeviceEditForm : EditFormBase
         _typeGroups["Firewall"] = AddGroup("Güvenlik duvarı özellikleri", ("Kural sayısı", _policyCount), (" ", _vpn));
         _typeGroups["Erişim Noktası"] = AddGroup("Erişim noktası özellikleri", ("SSID", _ssid), ("Bant", _band), ("Maks. istemci", _maxClients));
         _typeGroups["Sunucu"] = AddGroup("Sunucu özellikleri", ("İşletim sistemi", _os), ("Rol", _role));
+
+        _snmpCommunity.Properties.UseSystemPasswordChar = true;
+        AddGroup("SNMP", (" ", _snmpEnabled), ("Topluluk adı", _snmpCommunity), ("Port", _snmpPort));
+        _snmpEnabled.CheckedChanged += (_, _) => _snmpCommunity.Enabled = _snmpPort.Enabled = _snmpEnabled.Checked;
 
         AddMemo("Notlar", _notes, 60);
         AddFiller();
@@ -142,6 +150,10 @@ public class DeviceEditForm : EditFormBase
         _subnet.EditValue = d.SubnetId;
         _status.EditValue = d.Status;
         _notes.Text = d.Notes;
+        _snmpEnabled.Checked = d.SnmpEnabled;
+        _snmpCommunity.Text = d.SnmpCommunity;
+        _snmpPort.Value = d.SnmpPort;
+        _snmpCommunity.Enabled = _snmpPort.Enabled = d.SnmpEnabled;
 
         // Varsayılanlar: her türün kendi varsayılan değerleri yeni bir örnekten alınır.
         var router = d as Router ?? new Router();
@@ -176,6 +188,9 @@ public class DeviceEditForm : EditFormBase
         device.SubnetId = SelectedId(_subnet);
         device.Status = (DeviceStatus)_status.EditValue;
         device.Notes = _notes.Text;
+        device.SnmpEnabled = _snmpEnabled.Checked;
+        device.SnmpCommunity = _snmpCommunity.Text;
+        device.SnmpPort = (int)_snmpPort.Value;
 
         switch (device)
         {

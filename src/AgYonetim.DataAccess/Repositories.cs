@@ -22,6 +22,22 @@ public class DeviceRepository : Repository<Device>
             .SetProperty(d => d.LastLatencyMs, device.LastLatencyMs));
     }
 
+    /// <summary>Yalnızca haritadaki konumu günceller.</summary>
+    public void UpdateMapPosition(int deviceId, double x, double y)
+    {
+        using var context = ContextFactory.Create();
+        context.Devices.Where(d => d.Id == deviceId).ExecuteUpdate(s => s
+            .SetProperty(d => d.MapX, x).SetProperty(d => d.MapY, y));
+    }
+
+    /// <summary>Elle verilen tüm konumları siler; harita otomatik yerleşime döner.</summary>
+    public void ResetMapPositions()
+    {
+        using var context = ContextFactory.Create();
+        context.Devices.ExecuteUpdate(s => s
+            .SetProperty(d => d.MapX, (double?)null).SetProperty(d => d.MapY, (double?)null));
+    }
+
     /// <summary>Cihaza bağlı tüm bağlantıları silip cihazı siler (tek işlemde).</summary>
     public override void Delete(Device entity)
     {
@@ -78,6 +94,26 @@ public class PingLogRepository : Repository<PingLog>
     {
         using var context = ContextFactory.Create();
         return context.PingLogs.Where(p => p.CheckedAt < threshold).ExecuteDelete();
+    }
+}
+
+public class SnmpLogRepository : Repository<SnmpLog>
+{
+    public SnmpLogRepository(IDbContextFactory factory) : base(factory) { }
+
+    public List<SnmpLog> GetForDevice(int deviceId, int count)
+    {
+        using var context = ContextFactory.Create();
+        return context.SnmpLogs.AsNoTracking()
+            .Where(p => p.DeviceId == deviceId)
+            .OrderByDescending(p => p.CheckedAt).Take(count)
+            .OrderBy(p => p.CheckedAt).ToList();
+    }
+
+    public int DeleteOlderThan(DateTime threshold)
+    {
+        using var context = ContextFactory.Create();
+        return context.SnmpLogs.Where(p => p.CheckedAt < threshold).ExecuteDelete();
     }
 }
 

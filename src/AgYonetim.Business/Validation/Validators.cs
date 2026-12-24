@@ -87,6 +87,13 @@ public class DeviceValidator : ValidatorBase<Device>
         MaxLength(e.Manufacturer, "Üretici", 60, errors);
         MaxLength(e.Model, "Model", 60, errors);
 
+        if (e.SnmpEnabled)
+        {
+            Required(e.SnmpCommunity, "SNMP topluluk adı", errors, 64);
+            if (e.SnmpPort is < 1 or > 65535)
+                errors.Add("SNMP portu 1 ile 65535 arasında olmalıdır.");
+        }
+
         // Türe özgü kurallar (çok biçimlilik: gerçek tipe göre dallanma)
         switch (e)
         {

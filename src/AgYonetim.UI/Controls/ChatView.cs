@@ -47,7 +47,7 @@ public class ChatView : XtraScrollableControl
 
     public void ApplyTheme()
     {
-        BackColor = Theme.PageBack;
+        BackColor = Theme.CardBack;
         foreach (var bubble in _bubbles) bubble.Invalidate();
     }
 
@@ -128,7 +128,7 @@ public class ChatBubble : Control
         Size = new Size(Math.Min(maxWidth, width), height);
     }
 
-    protected override void OnPaintBackground(PaintEventArgs e) => e.Graphics.Clear(Theme.PageBack);
+    protected override void OnPaintBackground(PaintEventArgs e) => e.Graphics.Clear(Theme.CardBack);
 
     protected override void OnPaint(PaintEventArgs e)
     {
@@ -142,10 +142,10 @@ public class ChatBubble : Control
                 back = Theme.Accent; fore = Color.White; meta = Color.FromArgb(205, 220, 255);
                 break;
             case ChatRole.System:
-                back = Theme.PageBack; fore = Theme.MutedText; meta = Theme.MutedText;
+                back = Theme.CardBack; fore = Theme.MutedText; meta = Theme.MutedText;
                 break;
             default:
-                back = Theme.CardBack; fore = Theme.TextColor; meta = Theme.Accent;
+                back = Theme.Blend(Theme.TextColor, Theme.CardBack, 0.95); fore = Theme.TextColor; meta = Theme.OnTint(Theme.Accent);
                 break;
         }
 
@@ -154,11 +154,6 @@ public class ChatBubble : Control
         using (var brush = new SolidBrush(back))
         {
             g.FillPath(brush, path);
-            if (Role == ChatRole.Assistant)
-            {
-                using var pen = new Pen(Theme.Border);
-                g.DrawPath(pen, path);
-            }
         }
 
         int y = PadY;

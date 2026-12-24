@@ -75,13 +75,7 @@ public class LinksModule : GridModuleBase<NetworkLink>
     {
         AddColumn(nameof(NetworkLink.SourceName), "Kaynak cihaz", 200);
         AddColumn(nameof(NetworkLink.TargetName), "Hedef cihaz", 200);
-        AddBadgeColumn<LinkType>(nameof(NetworkLink.LinkType), "Tür", t => t switch
-        {
-            LinkType.Fiber => Theme.Purple,
-            LinkType.Kablosuz => Theme.Teal,
-            LinkType.Vpn => Theme.Warning,
-            _ => Theme.Accent
-        });
+        AddBadgeColumn<LinkType>(nameof(NetworkLink.LinkType), "Tür", Ui.LinkColor);
         AddColumn(nameof(NetworkLink.BandwidthMbps), "Bant genişliği (Mbps)", 140, "n0");
         AddColumn(nameof(NetworkLink.Description), "Açıklama", 250);
     }

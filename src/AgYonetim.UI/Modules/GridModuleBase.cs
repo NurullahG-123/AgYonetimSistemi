@@ -37,7 +37,13 @@ public abstract class GridModuleBase<T> : ModuleBase where T : BaseEntity
         Grid.MainView = View;
         ConfigureView();
 
+        var search = new SearchControl { Client = Grid, Location = new Point(12, 10), Width = 340 };
+        search.Properties.NullValuePrompt = "Listede ara...";
+        var searchBar = new Panel { Dock = DockStyle.Top, Height = 54 };
+        searchBar.Controls.Add(search);
         GridCard.Controls.Add(Grid);
+        GridCard.Controls.Add(searchBar);
+        GridCard.PaintSurface(searchBar);
         Body.Controls.Add(GridCard);
 
         // Komutlar yalnızca yetkisi olan kullanıcıya gösterilir.
@@ -74,18 +80,16 @@ public abstract class GridModuleBase<T> : ModuleBase where T : BaseEntity
         View.OptionsSelection.EnableAppearanceFocusedCell = false;
         View.OptionsSelection.EnableAppearanceHideSelection = false;
         View.FocusRectStyle = DrawFocusRectStyle.None;
-        View.OptionsFind.AlwaysVisible = true;
-        View.OptionsFind.ShowCloseButton = false;
-        View.OptionsFind.ShowFindButton = false;
-        View.OptionsFind.FindNullPrompt = "Listede ara...";
+        View.OptionsFind.AllowFindPanel = false; // Yerine kartla aynı zeminde duran SearchControl kullanılır.
         View.OptionsMenu.ShowGroupSortSummaryItems = true;
-        View.RowHeight = 38;
-        View.ColumnPanelRowHeight = 36;
+        View.RowHeight = 42;
+        View.ColumnPanelRowHeight = 38;
         View.Appearance.Row.Font = Theme.Font(9.75f);
         View.Appearance.HeaderPanel.Font = Theme.Font(9f, semibold: true);
         View.Appearance.HeaderPanel.Options.UseFont = true;
         View.BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder;
 
+        View.CustomDrawColumnHeader += Ui.DrawFlatHeader;
         View.CustomDrawCell += DrawBadgeCell;
         View.CustomDrawEmptyForeground += (_, e) =>
         {

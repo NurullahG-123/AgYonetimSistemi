@@ -38,14 +38,14 @@ public abstract class ModuleBase : XtraUserControl
     {
         Services = services;
         Dock = DockStyle.Fill;
-        Padding = new Padding(28, 18, 28, 22);
+        Padding = new Padding(30, 14, 30, 22);
 
-        _title.Appearance.Font = Theme.Font(19f, semibold: true);
+        _title.Appearance.Font = Theme.Font(20f, semibold: true);
         _title.Location = new Point(0, 4);
         _subtitle.Appearance.Font = Theme.Font(9.75f);
-        _subtitle.Location = new Point(1, 44);
+        _subtitle.Location = new Point(2, 46);
 
-        var header = new Panel { Dock = DockStyle.Top, Height = 78 };
+        var header = new Panel { Dock = DockStyle.Top, Height = 84 };
         header.Controls.Add(_commands);
         header.Controls.Add(_title);
         header.Controls.Add(_subtitle);
@@ -84,6 +84,9 @@ public abstract class ModuleBase : XtraUserControl
     /// <summary>Açık/koyu tema değişince özel çizilen renkleri yeniler.</summary>
     protected virtual void ApplyTheme()
     {
+        BackColor = Theme.PageBack;
+        foreach (var split in Body.Controls.OfType<SplitContainerControl>())
+            split.Appearance.BackColor = split.Panel1.Appearance.BackColor = split.Panel2.Appearance.BackColor = Theme.PageBack;
         _title.Appearance.ForeColor = Theme.TextColor;
         _subtitle.Appearance.ForeColor = Theme.MutedText;
         foreach (var control in Body.Controls.OfType<Control>().SelectMany(Descendants).Prepend(Body))
@@ -105,12 +108,17 @@ public abstract class ModuleBase : XtraUserControl
             Margin = new Padding(8, 0, 0, 0),
             Padding = new Padding(8, 0, 8, 0),
             AutoSize = true,
+            MinimumSize = new Size(0, 34), // Metin değişince AutoSize yüksekliği küçültmesin.
             ToolTip = tooltip ?? string.Empty
         };
         button.ImageOptions.SvgImage = Theme.Svg(icon);
         button.ImageOptions.SvgImageSize = new Size(16, 16);
         if (primary)
-            button.Appearance.BackColor = DXSkinColors.FillColors.Primary;
+        {
+            button.Appearance.BackColor = Theme.Accent;
+            button.Appearance.ForeColor = Color.White;
+        }
+        button.ImageOptions.AllowGlyphSkinning = DevExpress.Utils.DefaultBoolean.True; // İkonlar yazıyla aynı renkte.
         button.Click += (_, _) => onClick();
         _commands.Controls.Add(button);
         return button;
@@ -141,6 +149,8 @@ public abstract class ModuleBase : XtraUserControl
         };
         button.ImageOptions.SvgImage = Theme.Svg(icon);
         button.ImageOptions.SvgImageSize = new Size(16, 16);
+        button.ImageOptions.AllowGlyphSkinning = DevExpress.Utils.DefaultBoolean.True;
+        button.MinimumSize = new Size(0, 34);
         _commands.Controls.Add(button);
         return button;
     }

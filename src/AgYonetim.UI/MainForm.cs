@@ -3,13 +3,14 @@ using AgYonetim.Business;
 using AgYonetim.Business.Security;
 using AgYonetim.Business.Services;
 using AgYonetim.Entities;
+using AgYonetim.UI.Controls;
 using AgYonetim.UI.Editors;
 using AgYonetim.UI.Helpers;
 using AgYonetim.UI.Modules;
 using DevExpress.Utils;
+using DevExpress.Utils.Menu;
 using DevExpress.XtraBars;
 using DevExpress.XtraBars.Alerter;
-using DevExpress.XtraBars.Navigation;
 using DevExpress.XtraBars.FluentDesignSystem;
 
 namespace AgYonetim.UI;
@@ -25,10 +26,9 @@ public class MainForm : FluentDesignForm, IMessageFilter
 
     private readonly AppServices _services;
     private readonly FluentDesignFormControl _titleBar = new();
-    private readonly AccordionControl _nav = new();
+    private readonly NavSidebar _nav;
     private readonly FluentDesignFormContainer _container = new() { Dock = DockStyle.Fill };
     private readonly Dictionary<Type, ModuleBase> _modules = new();
-    private readonly Dictionary<Type, AccordionControlElement> _navItems = new();
     private readonly System.Windows.Forms.Timer _monitorTimer = new();
     private readonly AlertControl _alerts = new() { AutoFormDelay = 6000 };
 
@@ -42,7 +42,7 @@ public class MainForm : FluentDesignForm, IMessageFilter
     /// <summary>Doluysa form oturum kapatıldığı için kapandı (giriş ekranına dönülür); mesaj giriş ekranında gösterilir.</summary>
     public string? SignOutReason { get; private set; }
 
-    private BarButtonItem _checkAll = null!, _themeToggle = null!;
+    private BarButtonItem _checkAll = null!;
     private BarToggleSwitchItem _autoMonitor = null!;
     private BarStaticItem _monitorStatus = null!;
 
@@ -59,13 +59,12 @@ public class MainForm : FluentDesignForm, IMessageFilter
 
         SuspendLayout();
         _titleBar.FluentDesignForm = this;
-        BuildNavigation();
+        _nav = BuildNavigation();
         BuildTitleBar();
         Controls.Add(_container);
         Controls.Add(_nav);
         Controls.Add(_titleBar);
         FluentDesignFormControl = _titleBar;
-        NavigationControl = _nav;
         ControlContainer = _container;
         ResumeLayout(false);
 
@@ -95,54 +94,53 @@ public class MainForm : FluentDesignForm, IMessageFilter
 
     // ------------------------------------------------------------------ Gezinme menüsü
 
-    private void BuildNavigation()
+    private NavSidebar BuildNavigation()
     {
-        _nav.Dock = DockStyle.Left;
-        _nav.Width = 250;
-        _nav.ViewType = AccordionControlViewType.HamburgerMenu;
-        _nav.OptionsMinimizing.AllowMinimizeMode = DefaultBoolean.True;
-        _nav.OptionsHamburgerMenu.DisplayMode = AccordionControlDisplayMode.Inline;
-        _nav.ScrollBarMode = ScrollBarMode.Touch;
-        _nav.Appearance.Item.Normal.Font = Theme.Font(10f);
-        _nav.Appearance.Item.Hovered.Font = Theme.Font(10f);
-        _nav.Appearance.Item.Pressed.Font = Theme.Font(10f, semibold: true);
-        _nav.Appearance.Group.Normal.Font = Theme.Font(8.25f, semibold: true);
+        var user = Session.User!;
+        var nav = new NavSidebar(user.DisplayName, RolePermissions.DisplayName(user.Role));
 
         // Menüde yalnızca kullanıcının yetkisi olan ekranlar görünür.
-        AddNavGroup("GENEL",
-            ("Pano", "icon%20builder/business_piechart", typeof(DashboardModule), Permission.ViewDashboard));
-        AddNavGroup("ENVANTER",
-            ("Cihazlar", "icon%20builder/electronics_router", typeof(DevicesModule), Permission.ViewInventory),
-            ("Konumlar", "icon%20builder/travel_mappointer", typeof(LocationsModule), Permission.ViewInventory),
-            ("Alt Ağlar", "icon%20builder/business_world", typeof(SubnetsModule), Permission.ViewInventory),
-            ("Bağlantılar", "icon%20builder/actions_hyperlink", typeof(LinksModule), Permission.ViewInventory));
-        AddNavGroup("OPERASYON",
-            ("Olaylar", "icon%20builder/security_warning", typeof(IncidentsModule), Permission.ViewIncidents),
-            ("AI Asistan", "miscellaneous/ai", typeof(AiAssistantModule), Permission.UseAi));
-        AddNavGroup("YÖNETİM",
-            ("Kullanıcılar", "icon%20builder/actions_user", typeof(UsersModule), Permission.ManageUsers),
-            ("Denetim Kaydı", "icon%20builder/business_report", typeof(AuditLogModule), Permission.ViewAuditLog));
-
-        _nav.ElementClick += (_, e) =>
+        void Group(string caption, params (string Text, string Glyph, Type Module, Permission Permission)[] items)
         {
-            if (e.Element.Tag is Type moduleType) ShowModule(moduleType);
-        };
+            var allowed = items.Where(i => Session.Can(i.Permission)).ToList();
+            if (allowed.Count == 0) return;
+            nav.AddGroup(caption);
+            foreach (var (text, glyph, module, _) in allowed) nav.AddItem(text, glyph, module);
+        }
+        Group("Genel", ("Pano", Glyphs.Home, typeof(DashboardModule), Permission.ViewDashboard));
+        Group("Envanter",
+            ("Cihazlar", Glyphs.Devices, typeof(DevicesModule), Permission.ViewInventory),
+            ("Topoloji", Glyphs.Topology, typeof(TopologyModule), Permission.ViewInventory),
+            ("Bağlantılar", Glyphs.Link, typeof(LinksModule), Permission.ViewInventory),
+            ("Alt Ağlar", Glyphs.Globe, typeof(SubnetsModule), Permission.ViewInventory),
+            ("Konumlar", Glyphs.Location, typeof(LocationsModule), Permission.ViewInventory));
+        Group("Operasyon",
+            ("Olaylar", Glyphs.Warning, typeof(IncidentsModule), Permission.ViewIncidents),
+            ("SNMP İzleme", Glyphs.Pulse, typeof(SnmpModule), Permission.RunMonitoring),
+            ("Ağ Taraması", Glyphs.Search, typeof(NetworkScanModule), Permission.RunMonitoring),
+            ("AI Asistan", Glyphs.Robot, typeof(AiAssistantModule), Permission.UseAi));
+        Group("Yönetim",
+            ("Kullanıcılar", Glyphs.Users, typeof(UsersModule), Permission.ManageUsers),
+            ("Denetim Kaydı", Glyphs.Audit, typeof(AuditLogModule), Permission.ViewAuditLog));
+
+        nav.ModuleSelected += ShowModule;
+        nav.UserClicked += ShowUserMenu;
+        return nav;
     }
 
-    private void AddNavGroup(string caption, params (string Text, string Icon, Type Module, Permission Permission)[] items)
+    private void ShowUserMenu(Point location)
     {
-        var allowed = items.Where(i => Session.Can(i.Permission)).ToList();
-        if (allowed.Count == 0) return;
-        var group = new AccordionControlElement(ElementStyle.Group) { Text = caption, Expanded = true };
-        foreach (var (text, icon, module, _) in allowed)
+        var menu = new DXPopupMenu();
+        var changePassword = new DXMenuItem("Parolamı değiştir", (_, _) =>
         {
-            var element = new AccordionControlElement(ElementStyle.Item) { Text = text, Tag = module };
-            element.ImageOptions.SvgImage = Theme.Svg(icon);
-            element.ImageOptions.SvgImageSize = new Size(20, 20);
-            group.Elements.Add(element);
-            _navItems[module] = element;
-        }
-        _nav.Elements.Add(group);
+            using var form = new ChangePasswordForm(_services.Auth);
+            if (form.ShowDialog(this) == DialogResult.OK)
+                Ui.Info(this, "Parolanız değiştirildi.");
+        });
+        var signOut = new DXMenuItem("Çıkış yap (Ctrl+L)", (_, _) => BeginInvoke(() => SignOut("Oturumunuz kapatıldı.", "Çıkış")));
+        menu.Items.Add(changePassword);
+        menu.Items.Add(signOut);
+        MenuManagerHelper.ShowMenu(menu, DevExpress.LookAndFeel.UserLookAndFeel.Default, null, _nav, location);
     }
 
     // ------------------------------------------------------------------ Başlık çubuğu
@@ -168,57 +166,16 @@ public class MainForm : FluentDesignForm, IMessageFilter
         };
         _autoMonitor.CheckedChanged += (_, _) => ToggleAutoMonitor(_autoMonitor.Checked);
 
-        var ai = new BarStaticItem
-        {
-            Caption = _services.Ai.IsConfigured ? _services.Ai.ProviderName : "AI kapalı",
-            Alignment = BarItemLinkAlignment.Right,
-            Hint = _services.Ai.IsConfigured ? "Yapay zeka asistanı hazır" : "Gemini API anahtarı tanımlı değil",
-            PaintStyle = BarItemPaintStyle.CaptionGlyph
-        };
-        ai.ImageOptions.SvgImage = Theme.Svg("miscellaneous/ai");
-        ai.ImageOptions.SvgImageSize = new Size(16, 16);
-
-        _themeToggle = new BarButtonItem { Alignment = BarItemLinkAlignment.Right, PaintStyle = BarItemPaintStyle.CaptionGlyph };
-        _themeToggle.ImageOptions.SvgImageSize = new Size(16, 16);
-        _themeToggle.ItemClick += (_, _) =>
-        {
-            Theme.SetDarkMode(!Theme.IsDark);
-            UpdateThemeToggle();
-        };
-        UpdateThemeToggle();
-
-        var user = Session.User!;
-        var userMenu = new BarSubItem
-        {
-            Caption = $"{user.DisplayName} · {RolePermissions.DisplayName(user.Role)}",
-            Alignment = BarItemLinkAlignment.Right,
-            PaintStyle = BarItemPaintStyle.CaptionGlyph
-        };
-        userMenu.ImageOptions.SvgImage = Theme.Svg("icon%20builder/actions_user");
-        userMenu.ImageOptions.SvgImageSize = new Size(16, 16);
-        var changePassword = new BarButtonItem { Caption = "Parolamı değiştir" };
-        changePassword.ImageOptions.SvgImage = Theme.Svg("icon%20builder/security_key");
-        changePassword.ItemClick += (_, _) =>
-        {
-            using var form = new ChangePasswordForm(_services.Auth);
-            if (form.ShowDialog(this) == DialogResult.OK)
-                Ui.Info(this, "Parolanız değiştirildi.");
-        };
-        var signOut = new BarButtonItem { Caption = "Çıkış yap" };
-        signOut.ImageOptions.SvgImage = Theme.Svg("icon%20builder/actions_removecircled");
-        signOut.ItemClick += (_, _) => SignOut("Oturumunuz kapatıldı.", "Çıkış");
-        _titleBar.Items.AddRange([changePassword, signOut]);
-        userMenu.AddItems([changePassword, signOut]);
+        var themeMenu = BuildThemeMenu();
 
         // Başlık çubuğundaki öğeler de yetkiye göre eklenir.
         var items = new List<BarItem>();
         if (Session.Can(Permission.RunMonitoring)) items.AddRange([_monitorStatus, _checkAll, _autoMonitor]);
-        if (Session.Can(Permission.UseAi)) items.Add(ai);
-        items.Add(_themeToggle);
-        items.Add(userMenu);
+        items.Add(themeMenu);
+        foreach (var item in items) item.ImageOptions.AllowGlyphSkinning = DefaultBoolean.True;
         _titleBar.Items.AddRange(items.ToArray());
         foreach (var item in items)
-            _titleBar.TitleItemLinks.Add(item, beginGroup: item == _checkAll || item == ai || item == userMenu);
+            _titleBar.TitleItemLinks.Add(item, beginGroup: item == _checkAll || item == _autoMonitor);
     }
 
     // ------------------------------------------------------------------ Oturum
@@ -257,11 +214,25 @@ public class MainForm : FluentDesignForm, IMessageFilter
             "Oturum zaman aşımı");
     }
 
-    private void UpdateThemeToggle()
+    /// <summary>WXI temasının renk paletleri; seçili olan işaretli görünür.</summary>
+    private BarSubItem BuildThemeMenu()
     {
-        bool dark = Theme.IsDark;
-        _themeToggle.Caption = dark ? "Açık tema" : "Koyu tema";
-        _themeToggle.ImageOptions.SvgImage = Theme.Svg(dark ? "icon%20builder/weather_sunny" : "icon%20builder/weather_moon");
+        var menu = new BarSubItem { Caption = "Tema", Alignment = BarItemLinkAlignment.Right, PaintStyle = BarItemPaintStyle.CaptionGlyph };
+        menu.ImageOptions.SvgImageSize = new Size(16, 16);
+        void UpdateIcon() => menu.ImageOptions.SvgImage = Theme.Svg(Theme.IsDark ? "icon%20builder/weather_moon" : "icon%20builder/weather_sunny");
+        foreach (var (name, palette) in Theme.Palettes)
+        {
+            var item = new BarCheckItem { Caption = name, GroupIndex = 1, Checked = palette == Theme.CurrentPalette };
+            item.ItemClick += (_, _) =>
+            {
+                Theme.SetPalette(palette);
+                UpdateIcon();
+            };
+            _titleBar.Items.Add(item);
+            menu.AddItem(item);
+        }
+        UpdateIcon();
+        return menu;
     }
 
     // ------------------------------------------------------------------ Modüller
@@ -283,7 +254,7 @@ public class MainForm : FluentDesignForm, IMessageFilter
             _current = module;
         }
         module.RefreshData();
-        _nav.SelectedElement = _navItems[moduleType];
+        _nav.Select(moduleType);
         Text = $"{module.Title} — {AppTitle}";
         UpdateIncidentBadge();
     }
@@ -291,11 +262,11 @@ public class MainForm : FluentDesignForm, IMessageFilter
     /// <summary>Menüdeki "Olaylar" öğesinde açık olay sayısını gösterir.</summary>
     private void UpdateIncidentBadge()
     {
-        if (!_navItems.ContainsKey(typeof(IncidentsModule))) return;
+        if (!_nav.Contains(typeof(IncidentsModule))) return;
         int open = 0;
         try { open = _services.Dashboard.GetStats().OpenIncidents; }
         catch { /* Rozet yalnızca bilgi amaçlı; hata ana akışı bozmasın. */ }
-        _navItems[typeof(IncidentsModule)].Text = open > 0 ? $"Olaylar  ({open})" : "Olaylar";
+        _nav.SetBadge(typeof(IncidentsModule), open);
     }
 
     protected override bool ProcessCmdKey(ref Message msg, Keys keyData)

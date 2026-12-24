@@ -18,6 +18,7 @@ public class AgYonetimContext : DbContext
     public DbSet<NetworkLink> NetworkLinks => Set<NetworkLink>();
     public DbSet<Incident> Incidents => Set<Incident>();
     public DbSet<PingLog> PingLogs => Set<PingLog>();
+    public DbSet<SnmpLog> SnmpLogs => Set<SnmpLog>();
     public DbSet<AppUser> Users => Set<AppUser>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
 
@@ -63,6 +64,7 @@ public class AgYonetimContext : DbContext
             e.Property(x => x.Manufacturer).HasMaxLength(60);
             e.Property(x => x.Model).HasMaxLength(60);
             e.Property(x => x.Notes).HasMaxLength(1000);
+            e.Property(x => x.SnmpCommunity).HasMaxLength(64);
             e.HasIndex(x => x.IpAddress).IsUnique();
 
             e.HasOne(x => x.Location).WithMany(l => l.Devices)
@@ -97,6 +99,15 @@ public class AgYonetimContext : DbContext
         modelBuilder.Entity<PingLog>(e =>
         {
             e.HasOne(x => x.Device).WithMany(d => d.PingLogs)
+                .HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
+            e.HasIndex(x => new { x.DeviceId, x.CheckedAt });
+        });
+
+        // Not: SNMP ve harita sütunları ile bu tablo DatabaseInitializer.MonitoringSchemaSql ile aynı olmalıdır.
+        modelBuilder.Entity<SnmpLog>(e =>
+        {
+            e.ToTable("SnmpLogs");
+            e.HasOne(x => x.Device).WithMany()
                 .HasForeignKey(x => x.DeviceId).OnDelete(DeleteBehavior.Cascade);
             e.HasIndex(x => new { x.DeviceId, x.CheckedAt });
         });

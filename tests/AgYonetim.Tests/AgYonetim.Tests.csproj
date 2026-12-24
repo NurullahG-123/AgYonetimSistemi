@@ -19,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\AgYonetim.Business\AgYonetim.Business.csproj" />
+    <ProjectReference Include="..\..\tools\SnmpSimulator\SnmpSimulator.csproj" />
   </ItemGroup>
 
 </Project>

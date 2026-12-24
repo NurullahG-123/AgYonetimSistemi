@@ -21,15 +21,17 @@ public class MonitoringService
     private readonly DeviceRepository _devices;
     private readonly PingLogRepository _pingLogs;
     private readonly IncidentService _incidents;
+    private readonly SnmpMonitoringService _snmp;
     private readonly UserSession _session;
     private readonly int _timeoutMs;
 
     public MonitoringService(DeviceRepository devices, PingLogRepository pingLogs, IncidentService incidents,
-        UserSession session, int timeoutMs)
+        SnmpMonitoringService snmp, UserSession session, int timeoutMs)
     {
         _devices = devices;
         _pingLogs = pingLogs;
         _incidents = incidents;
+        _snmp = snmp;
         _session = session;
         _timeoutMs = timeoutMs;
     }
@@ -58,6 +60,12 @@ public class MonitoringService
                 OpenOutageIncident(device);
         }, ct);
 
+        if (success && device.SnmpEnabled)
+        {
+            try { await _snmp.PollAsync(device, ct); }
+            catch (BusinessException) { /* SNMP yanıtı yoksa ping sonucu yine geçerlidir; hata SNMP ekranında gösterilir. */ }
+        }
+
         var result = new PingResult(device, success, rtt, oldStatus);
         if (result.StatusChanged)
             DeviceStatusChanged?.Invoke(this, result);
@@ -79,7 +87,12 @@ public class MonitoringService
 
         var results = (await Task.WhenAll(tasks)).ToList();
         // 7 günden eski ölçümleri temizle ki tablo sınırsız büyümesin.
-        await Task.Run(() => _pingLogs.DeleteOlderThan(DateTime.Now.AddDays(-7)), ct);
+        await Task.Run(() =>
+        {
+            var threshold = DateTime.Now.AddDays(-7);
+            _pingLogs.DeleteOlderThan(threshold);
+            _snmp.DeleteOlderThan(threshold);
+        }, ct);
         return results;
     }
 

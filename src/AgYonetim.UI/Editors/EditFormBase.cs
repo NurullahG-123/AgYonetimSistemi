@@ -35,8 +35,10 @@ public abstract class EditFormBase : XtraForm
         var buttons = new PanelControl { Dock = DockStyle.Bottom, Height = 60, BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder };
         _saveButton = new SimpleButton { Text = "Kaydet", Size = new Size(110, 34), Anchor = AnchorStyles.Right | AnchorStyles.Top };
         var cancel = new SimpleButton { Text = "İptal", Size = new Size(100, 34), Anchor = AnchorStyles.Right | AnchorStyles.Top, DialogResult = DialogResult.Cancel };
-        _saveButton.Appearance.BackColor = DevExpress.LookAndFeel.DXSkinColors.FillColors.Primary;
+        _saveButton.Appearance.BackColor = Theme.Accent;
+        _saveButton.Appearance.ForeColor = Color.White;
         _saveButton.ImageOptions.SvgImage = Theme.Svg("icon%20builder/actions_check");
+        _saveButton.ImageOptions.AllowGlyphSkinning = DevExpress.Utils.DefaultBoolean.True;
         _saveButton.ImageOptions.SvgImageSize = new Size(16, 16);
         buttons.Controls.Add(_saveButton);
         buttons.Controls.Add(cancel);

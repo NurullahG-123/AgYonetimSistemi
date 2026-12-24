@@ -26,8 +26,17 @@ public static class Theme
         Accent, Teal, Purple, Warning, Color.FromArgb(219, 39, 119), Success, Slate, Color.FromArgb(14, 165, 233)
     ];
 
-    private const string LightPalette = "DefaultSkinPalette"; // WXI temasının varsayılan (açık) paleti
-    private const string DarkPalette = "Darkness";
+    /// <summary>WXI (Windows 11 görünümlü) temasının renk paletleri; ilki varsayılandır.</summary>
+    public static readonly IReadOnlyList<(string Name, string Palette)> Palettes =
+    [
+        ("Açık (varsayılan)", "DefaultSkinPalette"),
+        ("Ferah", "Clearness"),
+        ("Sakin", "Calmness"),
+        ("Koyu", "Darkness"),
+        ("Koyu gri", "Sharpness")
+    ];
+
+    public static string CurrentPalette { get; private set; } = Palettes[0].Palette;
 
     // ---------------------------------------------------------------- Yazı tipleri
 
@@ -67,33 +76,46 @@ public static class Theme
     private static readonly string SettingsFile = Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "AgYonetim", "tema.txt");
 
-    public static void SetDarkMode(bool dark)
+    public static void SetPalette(string palette)
     {
-        UserLookAndFeel.Default.SetSkinStyle("WXI", dark ? DarkPalette : LightPalette);
+        ApplyPalette(palette);
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(SettingsFile)!);
-            File.WriteAllText(SettingsFile, dark ? "koyu" : "acik");
+            File.WriteAllText(SettingsFile, palette);
         }
         catch (IOException) { /* Tercih kaydedilemezse uygulama yine çalışır. */ }
         catch (UnauthorizedAccessException) { }
     }
 
-    /// <summary>Son kullanılan temayı (açık/koyu) geri yükler.</summary>
+    private static void ApplyPalette(string palette)
+    {
+        CurrentPalette = palette;
+        UserLookAndFeel.Default.SetSkinStyle("WXI", palette);
+    }
+
+    /// <summary>Son kullanılan temayı geri yükler.</summary>
     public static void LoadSavedTheme()
     {
-        bool dark = false;
-        try { dark = File.Exists(SettingsFile) && File.ReadAllText(SettingsFile).Trim() == "koyu"; }
+        string saved = string.Empty;
+        try { if (File.Exists(SettingsFile)) saved = File.ReadAllText(SettingsFile).Trim(); }
         catch (IOException) { }
         catch (UnauthorizedAccessException) { }
-        UserLookAndFeel.Default.SetSkinStyle("WXI", dark ? DarkPalette : LightPalette);
+        if (saved == "koyu") saved = "Darkness"; // önceki sürümün kaydı
+        ApplyPalette(Palettes.Any(p => p.Palette == saved) ? saved : Palettes[0].Palette);
     }
 
     /// <summary>Kartların zemini.</summary>
     public static Color CardBack => LookAndFeelHelper.GetSystemColor(UserLookAndFeel.Default, SystemColors.Window);
 
     /// <summary>Sayfanın (kartların arkasındaki) zemini.</summary>
-    public static Color PageBack => LookAndFeelHelper.GetSystemColor(UserLookAndFeel.Default, SystemColors.Control);
+    public static Color PageBack => IsDark
+        ? LookAndFeelHelper.GetSystemColor(UserLookAndFeel.Default, SystemColors.Control)
+        : Color.FromArgb(244, 246, 250);
+
+    /// <summary>Gezinme menüsü her temada koyudur.</summary>
+    public static Color SidebarBack => IsDark ? Color.FromArgb(22, 25, 33) : Color.FromArgb(17, 26, 46);
+    public static Color SidebarHover => IsDark ? Color.FromArgb(38, 43, 55) : Color.FromArgb(32, 44, 70);
 
     public static Color TextColor => LookAndFeelHelper.GetSystemColor(UserLookAndFeel.Default, SystemColors.WindowText);
     public static Color MutedText => Blend(TextColor, CardBack, 0.45);
@@ -107,6 +129,26 @@ public static class Theme
 
     /// <summary>Durum rozetleri gibi yarı saydam zeminler için.</summary>
     public static Color Tint(Color color) => Blend(color, CardBack, IsDark ? 0.78 : 0.88);
+
+    /// <summary>Tint zemin üzerinde okunaklı kalan ikon/yazı rengi.</summary>
+    public static Color OnTint(Color color) => IsDark ? Blend(color, Color.White, 0.4) : Blend(color, Color.Black, 0.12);
+
+    /// <summary>Kartların ortak zemini: yuvarlak köşe, ince kenarlık ve altta hafif gölge.</summary>
+    public static void DrawCard(Graphics g, Rectangle bounds, float radius = 14)
+    {
+        var rect = new RectangleF(bounds.X + 0.5f, bounds.Y + 0.5f, bounds.Width - 1.5f, bounds.Height - 3f);
+        if (!IsDark)
+        {
+            using var shadow = RoundRect(rect with { Y = rect.Y + 1.6f }, radius);
+            using var shade = new SolidBrush(Color.FromArgb(20, 17, 26, 46));
+            g.FillPath(shade, shadow);
+        }
+        using var path = RoundRect(rect, radius);
+        using var fill = new SolidBrush(CardBack);
+        using var pen = new Pen(Blend(TextColor, CardBack, 0.91));
+        g.FillPath(fill, path);
+        g.DrawPath(pen, path);
+    }
 
     public static GraphicsPath RoundRect(RectangleF r, float radius)
     {

@@ -1,8 +1,8 @@
 using System.ComponentModel;
 using AgYonetim.Business;
 using AgYonetim.Business.Security;
+using AgYonetim.UI.Controls;
 using AgYonetim.UI.Helpers;
-using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 
 namespace AgYonetim.UI;
@@ -15,7 +15,8 @@ namespace AgYonetim.UI;
 public class LoginForm : XtraForm
 {
     private const int FieldWidth = 340;
-    private const int SideMargin = 50;
+    private const int BrandWidth = 340;
+    private const int SideMargin = BrandWidth + 54;
 
     private readonly AppServices _services;
     private readonly bool _setupMode;
@@ -42,6 +43,7 @@ public class LoginForm : XtraForm
         AutoScaleMode = AutoScaleMode.Dpi;
         IconOptions.Icon = Theme.AppIcon;
 
+        BackColor = Theme.CardBack;
         BuildLayout();
         if (!string.IsNullOrEmpty(notice))
             ShowMessage(notice, isError: false);
@@ -57,25 +59,8 @@ public class LoginForm : XtraForm
 
     private void BuildLayout()
     {
-        _y = 34;
-
-        var icon = new PictureEdit
-        {
-            Location = new Point(SideMargin, _y),
-            Size = new Size(52, 52),
-            BorderStyle = DevExpress.XtraEditors.Controls.BorderStyles.NoBorder
-        };
-        icon.Properties.ShowMenu = false;
-        icon.Properties.ReadOnly = true;
-        icon.Properties.AllowFocused = false;
-        icon.Properties.SizeMode = DevExpress.XtraEditors.Controls.PictureSizeMode.Zoom;
-        icon.Image = Theme.RenderSvg(Theme.Svg("icon%20builder/security_lock"), Theme.Accent, 36);
-        icon.BackColor = Color.Transparent;
-        icon.Properties.Appearance.BackColor = Color.Transparent;
-        Controls.Add(icon);
-        _y += 64;
-
-        AddLabel(_setupMode ? "İlk kurulum" : "Ağ Yönetim Sistemi", Theme.Font(17f, semibold: true), 34);
+        _y = _setupMode ? 40 : 84;
+        AddLabel(_setupMode ? "İlk kurulum" : "Tekrar hoş geldiniz", Theme.Font(18f, semibold: true), 38);
         AddLabel(_setupMode
                 ? "Uygulamayı kullanmaya başlamak için yönetici hesabını oluşturun. Diğer kullanıcıları daha sonra 'Kullanıcılar' ekranından ekleyebilirsiniz."
                 : "Devam etmek için oturum açın.",
@@ -110,14 +95,16 @@ public class LoginForm : XtraForm
         _submit.Text = _setupMode ? "Hesabı oluştur ve giriş yap" : "Giriş yap";
         _submit.Size = new Size(FieldWidth, 40);
         _submit.Location = new Point(SideMargin, _y);
-        _submit.Appearance.BackColor = DXSkinColors.FillColors.Primary;
+        _submit.Appearance.BackColor = Theme.Accent;
+        _submit.Appearance.ForeColor = Color.White;
         _submit.Appearance.Font = Theme.Font(10.5f, semibold: true);
         _submit.Click += (_, _) => Submit();
         Controls.Add(_submit);
         AcceptButton = _submit;
         _y += 40 + 36;
 
-        ClientSize = new Size(FieldWidth + 2 * SideMargin, _y);
+        ClientSize = new Size(FieldWidth + SideMargin + 54, Math.Max(_y, 500));
+        Controls.Add(new BrandPanel { Bounds = new Rectangle(0, 0, BrandWidth, ClientSize.Height) });
     }
 
     private void AddLabel(string text, Font font, int height, bool muted = false)

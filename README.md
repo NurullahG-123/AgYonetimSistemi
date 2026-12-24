@@ -11,8 +11,11 @@ Kurumsal bir ağdaki **cihazları, konumları, alt ağları ve cihazlar arası b
 | **Pano** | Toplam / çevrimiçi / çevrimdışı cihaz, açık olay ve ortalama gecikme kutucukları; durum, tür, önem ve konum grafikleri |
 | **Cihazlar** | Router, Switch, Firewall, Erişim Noktası ve Sunucu için ekle / listele / güncelle / sil. Türe göre değişen düzenleme formu, renkli durum sütunu, seçili cihazın gecikme geçmişi grafiği |
 | **Konumlar / Alt Ağlar** | CRUD. Alt ağ çakışma kontrolü, ağ adresi ve ağ geçidi doğrulaması, kullanılabilir host sayısı hesabı |
-| **Bağlantılar** | Cihazlar arası topoloji (Ethernet, Fiber, Kablosuz, VPN). Kendine ve tekrar eden bağlantı engellenir |
+| **Topoloji** | Cihazların ve bağlantıların grafik ağ haritası: duruma göre renk, yakınlaştırma/kaydırma, sürükleyip konumlandırma (veritabanında saklanır), otomatik yerleşim, çift tıkla düzenleme |
+| **Bağlantılar** | Cihazlar arası bağlantı listesi (Ethernet, Fiber, Kablosuz, VPN). Kendine ve tekrar eden bağlantı engellenir |
 | **İzleme** | Tüm cihazlara paralel ICMP ping, otomatik izleme zamanlayıcısı, durum değişince bildirim, çevrimdışı olan cihaz için **otomatik olay kaydı** |
+| **SNMP İzleme** | SNMP v2c ile CPU, çalışma süresi, port durumu, port başına gelen/giden trafik ve doluluk; 10 sn'lik canlı izleme ve CPU geçmişi grafiği. Otomatik izleme SNMP açık cihazları da okur |
+| **Ağ Taraması** | Seçilen alt ağı (en fazla /22) ping ile tarar; ad (DNS/SNMP), MAC ve tür tahminiyle listeler, seçilenleri envantere ekler |
 | **Olaylar** | Arıza kayıtları, önem/durum takibi, "Çözüldü" işaretleme, **AI ile analiz** (kök neden + çözüm adımları olaya kaydedilir) |
 | **AI Asistan** | Ağın güncel envanteri, bağlantıları ve açık olayları bağlam olarak gönderilen sohbet asistanı; tek tıkla "Ağ sağlık özeti" |
 | **Rapor** | Her listeyi Excel (XLSX) ve PDF olarak dışa aktarma (PDF: yatay A4, başlık, tarih, kullanıcı ve sayfa numarası), yazdırma önizlemesi |
@@ -22,10 +25,11 @@ Kurumsal bir ağdaki **cihazları, konumları, alt ağları ve cihazlar arası b
 ## Kullanılan teknolojiler
 
 - **Visual Studio 2026**, **C#**, **.NET 10** (Windows Forms)
-- **DevExpress WinForms 26.1**: FluentDesignForm + AccordionControl (hamburger menü), WXI teması (açık/koyu), GridControl, LayoutControl, LookUpEdit, ChartControl, AlertControl, SplashScreenManager, Excel/PDF dışa aktarma ve yazdırma
+- **DevExpress WinForms 26.1**: FluentDesignForm, WXI teması (5 renk paleti), GridControl, LayoutControl, LookUpEdit, ChartControl, AlertControl, SplashScreenManager, Excel/PDF dışa aktarma ve yazdırma. Gezinme menüsü, pano kartları ve topoloji haritası GDI+ ile yazılmış özel kontrollerdir
 - **SQL Server LocalDB** + **Entity Framework Core 10** (Code First, `EnsureCreated`)
 - **Google Gemini API**: `HttpClient` ile REST çağrısı (yapay zeka asistanı ve olay analizi)
-- **System.Net.NetworkInformation.Ping**: cihaz erişilebilirlik kontrolü
+- **System.Net.NetworkInformation.Ping**: cihaz erişilebilirlik kontrolü ve ağ taraması
+- **[SharpSnmpLib](https://github.com/lextudio/sharpsnmplib)** (MIT): SNMP v2c ile okuma
 
 ## Mimari
 
@@ -61,20 +65,22 @@ erDiagram
     Devices ||--o{ NetworkLinks : "hedef"
     Devices ||--o{ Incidents : "sahip"
     Devices ||--o{ PingLogs : "ölçülür"
+    Devices ||--o{ SnmpLogs : "SNMP ile okunur"
 
     Locations { int Id PK  string Name UK  string Address  string Description }
     Subnets { int Id PK  string Name  string NetworkAddress  int PrefixLength  int VlanId  string Gateway }
-    Devices { int Id PK  string DeviceKind "TPH ayırıcı"  string Name  string IpAddress UK  string MacAddress  int Status  int LocationId FK  int SubnetId FK }
+    Devices { int Id PK  string DeviceKind "TPH ayırıcı"  string Name  string IpAddress UK  string MacAddress  int Status  int LocationId FK  int SubnetId FK  bool SnmpEnabled  string SnmpCommunity  int SnmpPort  float MapX  float MapY }
     NetworkLinks { int Id PK  int SourceDeviceId FK  int TargetDeviceId FK  int LinkType  int BandwidthMbps }
     Incidents { int Id PK  int DeviceId FK  string Title  int Severity  int Status  datetime OpenedAt  string AiSuggestion }
     PingLogs { int Id PK  int DeviceId FK  datetime CheckedAt  bool Success  long RoundtripMs }
+    SnmpLogs { int Id PK  int DeviceId FK  datetime CheckedAt  float CpuPercent  float InMbps  float OutMbps }
     AppUsers { int Id PK  string Username UK  string PasswordHash "PBKDF2"  int Role  bool IsActive  int FailedLoginCount  datetime LockoutEnd }
     AuditLogs { int Id PK  string Username  string Action  string Details  datetime CreatedAt }
 ```
 
 - Cihaz türleri **Table-per-Hierarchy** ile tek `Devices` tablosunda, `DeviceKind` sütunuyla ayrılır.
 - Konumu kullanılan cihaz varken konum silinemez (`Restrict`). Alt ağ silinince cihazların alt ağı boşaltılır (`SetNull`). Cihaz silinince olayları ve ping kayıtları da silinir (`Cascade`), bağlantıları ise servis katmanında bir transaction içinde silinir.
-- 7 günden eski ping kayıtları otomatik temizlenir.
+- 7 günden eski ping ve SNMP kayıtları otomatik temizlenir.
 
 ## Kurulum ve çalıştırma
 
@@ -100,11 +106,11 @@ winget install JRSoftware.InnoSetup
 powershell -ExecutionPolicy Bypass -File installer\build-setup.ps1
 ```
 
-Çıktı: `installer\Output\AgYonetimSistemi_Setup_1.0.0.exe`. Kurulum yönetici yetkisi istemez; masaüstü kısayolu isteğe bağlıdır ve Denetim Masası'ndan kaldırılabilir.
+Çıktı: `installer\Output\AgYonetimSistemi_Setup_1.1.0.exe`. Kurulum yönetici yetkisi istemez; masaüstü kısayolu isteğe bağlıdır ve Denetim Masası'ndan kaldırılabilir.
 
 ### Testler
 
-`tests/AgYonetim.Tests` projesinde 108 otomatik test (xUnit) bulunur. Veritabanı testleri her çalıştırmada LocalDB üzerinde **ayrı bir test veritabanı** oluşturur ve sonunda siler; asıl veritabanına dokunulmaz.
+`tests/AgYonetim.Tests` projesinde 128 otomatik test (xUnit) bulunur. Veritabanı testleri her çalıştırmada LocalDB üzerinde **ayrı bir test veritabanı** oluşturur ve sonunda siler; asıl veritabanına dokunulmaz.
 
 ```
 dotnet test
@@ -120,6 +126,19 @@ dotnet test
 
 > `appsettings.json` `.gitignore` ile repodan hariç tutulur. API anahtarı ve bağlantı dizesi repoya yüklenmez.
 > Gizlilik için IP adresleri yapay zekaya gönderilmeden önce `[IP gizli]` olarak maskelenir; göndermek için `"Gemini": { "ShareIpAddresses": true }`.
+
+### SNMP ayarı
+
+1. İzlenecek cihazda SNMP v2c'yi **salt okunur** bir topluluk adıyla açın ve bu bilgisayarın IP'sine izin verin.
+2. **Cihazlar → Düzenle → SNMP** bölümünde izlemeyi açıp topluluk adını girin, sonra **SNMP İzleme** ekranını açın. Trafik hızı iki okuma arasındaki farktan hesaplandığı için ikinci okumada görünür.
+
+**Gerçek cihaz yoksa:** `tools/SnmpSimulator` bu bilgisayarın gerçek CPU/trafik değerlerini (`127.0.0.1`) ve üç sanal cihazı (`127.0.0.11` switch, `.12` router, `.13` firewall) SNMP v2c ile sunar. Topluluk adı `simulasyon`, port 161; yalnızca bu bilgisayardan erişilir.
+
+```
+dotnet run --project tools\SnmpSimulator
+```
+
+> SNMP v2c topluluk adını ağ üzerinde şifresiz gönderir; uygulama da onu veritabanında düz metin saklar. Yazma yetkisi olan veya başka yerde kullanılan bir parola girmeyin.
 
 ## Güvenlik
 
@@ -148,7 +167,7 @@ dotnet test
 - Sağ üstteki kullanıcı menüsünden parolanızı değiştirebilir veya çıkış yapabilirsiniz.
 - Grid'de çift tıklama veya **Enter** düzenler, **Delete** siler; **Ctrl+N** yeni kayıt açar, **F5** listeyi yeniler.
 - Olaylar ekranında bir olay seçip **AI ile analiz et** düğmesine basın. Öneri, sağdaki olay ayrıntısı panelinde görünür ve veritabanına kaydedilir.
-- Başlık çubuğundaki **Koyu tema / Açık tema** düğmesi temayı değiştirir; seçim bir sonraki açılışta hatırlanır.
+- Başlık çubuğundaki **Tema** menüsünden beş renk paletinden biri seçilir (Açık, Ferah, Sakin, Koyu, Koyu gri); seçim bir sonraki açılışta hatırlanır.
 - Sol menü, üstteki ☰ düğmesiyle daraltılabilir.
 
 ## Yapay zeka araçlarının kullanımı

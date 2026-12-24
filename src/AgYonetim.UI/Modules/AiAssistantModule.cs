@@ -1,7 +1,6 @@
 using AgYonetim.Business;
 using AgYonetim.UI.Controls;
 using AgYonetim.UI.Helpers;
-using DevExpress.LookAndFeel;
 using DevExpress.XtraEditors;
 
 namespace AgYonetim.UI.Modules;
@@ -30,8 +29,8 @@ public class AiAssistantModule : ModuleBase
             : "Gemini API anahtarı tanımlı değil — appsettings.json'a 'Gemini:ApiKey' ekleyin veya GEMINI_API_KEY ortam değişkenini tanımlayın";
 
         var chatCard = new CardPanel { Dock = DockStyle.Fill, Margin = Padding.Empty };
-        chatCard.Padding = new Padding(1, 1, 1, 1);
-        _chat.BackColor = Theme.PageBack;
+        chatCard.Padding = new Padding(8, 8, 8, 10);
+        _chat.BackColor = Theme.CardBack;
         chatCard.Controls.Add(_chat);
 
         // Alt kısım: öneri düğmeleri + mesaj kutusu + Gönder.
@@ -55,7 +54,9 @@ public class AiAssistantModule : ModuleBase
             }
         };
 
-        _send.Appearance.BackColor = DXSkinColors.FillColors.Primary;
+        _send.Appearance.BackColor = Theme.Accent;
+        _send.Appearance.ForeColor = Color.White;
+        _send.ImageOptions.AllowGlyphSkinning = DevExpress.Utils.DefaultBoolean.True;
         _send.ImageOptions.SvgImage = Theme.Svg("icon%20builder/actions_send");
         _send.ImageOptions.SvgImageSize = new Size(16, 16);
         _send.Click += async (_, _) => await SendAsync(_input.Text);

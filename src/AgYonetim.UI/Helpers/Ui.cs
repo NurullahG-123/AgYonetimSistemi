@@ -3,6 +3,7 @@ using AgYonetim.Entities;
 using DevExpress.XtraEditors;
 using DevExpress.XtraEditors.Controls;
 using DevExpress.XtraEditors.Repository;
+using DevExpress.XtraGrid.Views.Grid;
 using DevExpress.XtraSplashScreen;
 
 namespace AgYonetim.UI.Helpers;
@@ -126,6 +127,42 @@ public static class Ui
         DeviceStatus.Bakimda => Theme.Warning,
         _ => Theme.Slate
     };
+
+    public static Color LinkColor(LinkType type) => type switch
+    {
+        LinkType.Fiber => Theme.Purple,
+        LinkType.Kablosuz => Theme.Teal,
+        LinkType.Vpn => Theme.Warning,
+        _ => Theme.Accent
+    };
+
+    /// <summary>GridModuleBase dışında kullanılan listelerin ortak görünümü.</summary>
+    public static void StyleListView(GridView view)
+    {
+        view.OptionsView.ShowGroupPanel = false;
+        view.OptionsView.ShowIndicator = false;
+        view.OptionsView.ShowVerticalLines = DevExpress.Utils.DefaultBoolean.False;
+        view.OptionsSelection.EnableAppearanceFocusedCell = false;
+        view.RowHeight = 40;
+        view.ColumnPanelRowHeight = 38;
+        view.FocusRectStyle = DrawFocusRectStyle.None;
+        view.CustomDrawColumnHeader += DrawFlatHeader;
+        view.Appearance.Row.Font = Theme.Font(9.75f);
+        view.Appearance.HeaderPanel.Font = Theme.Font(9f, semibold: true);
+        view.BorderStyle = BorderStyles.NoBorder;
+    }
+
+    /// <summary>Dikey ayraçsız, sade sütun başlığı (sıralama ve filtre simgeleri korunur).</summary>
+    public static void DrawFlatHeader(object sender, ColumnHeaderCustomDrawEventArgs e)
+    {
+        if (e.Column == null) return;
+        e.Cache.FillRectangle(e.Cache.GetSolidBrush(Theme.CardBack), e.Bounds);
+        e.Cache.FillRectangle(e.Cache.GetSolidBrush(Theme.Border), new Rectangle(e.Bounds.X, e.Bounds.Bottom - 1, e.Bounds.Width, 1));
+        TextRenderer.DrawText(e.Cache.Graphics, e.Column.GetCaption(), Theme.Font(9f, semibold: true), e.Info.CaptionRect, Theme.MutedText,
+            TextFormatFlags.VerticalCenter | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPadding);
+        e.Info.InnerElements.DrawObjects(e.Info, e.Info.Cache, Point.Empty);
+        e.Handled = true;
+    }
 
     public static Color SeverityColor(IncidentSeverity severity) => severity switch
     {

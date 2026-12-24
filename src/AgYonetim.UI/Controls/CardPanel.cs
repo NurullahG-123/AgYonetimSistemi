@@ -8,7 +8,6 @@ namespace AgYonetim.UI.Controls;
 [DesignerCategory("Code")]
 public class CardPanel : Panel
 {
-    private const int Radius = 12;
     private string _title = string.Empty;
 
     public CardPanel(string title = "")
@@ -27,7 +26,7 @@ public class CardPanel : Panel
         set
         {
             _title = value;
-            Padding = string.IsNullOrEmpty(value) ? new Padding(2, 2, 2, 2) : new Padding(16, 46, 16, 12);
+            Padding = string.IsNullOrEmpty(value) ? new Padding(6, 6, 6, 8) : new Padding(20, 54, 20, 16);
             Invalidate();
         }
     }
@@ -47,24 +46,20 @@ public class CardPanel : Panel
     {
         var g = e.Graphics;
         g.SmoothingMode = SmoothingMode.AntiAlias;
-        var rect = new RectangleF(0.5f, 0.5f, Width - 1.5f, Height - 1.5f);
-        using (var path = Theme.RoundRect(rect, Radius))
-        using (var fill = new SolidBrush(Theme.CardBack))
-        using (var pen = new Pen(Theme.Border))
-        {
-            g.FillPath(fill, path);
-            g.DrawPath(pen, path);
-        }
+        Theme.DrawCard(g, ClientRectangle);
 
         if (string.IsNullOrEmpty(_title)) return;
         var titleFont = Theme.Font(11f, semibold: true);
-        TextRenderer.DrawText(g, _title, titleFont, new Point(16, 14), Theme.TextColor);
+        TextRenderer.DrawText(g, _title, titleFont, new Point(17, 16), Theme.TextColor);
         if (!string.IsNullOrEmpty(Hint))
         {
-            int x = 16 + TextRenderer.MeasureText(_title, titleFont).Width + 4;
-            TextRenderer.DrawText(g, Hint, Theme.Font(9f), new Point(x, 16), Theme.MutedText);
+            int x = 17 + TextRenderer.MeasureText(_title, titleFont).Width + 4;
+            TextRenderer.DrawText(g, Hint, Theme.Font(9f), new Point(x, 19), Theme.MutedText);
         }
     }
+
+    /// <summary>İçerideki düz paneli her temada kart zeminiyle boyar.</summary>
+    public void PaintSurface(Panel panel) => panel.Paint += (_, e) => e.Graphics.Clear(Theme.CardBack);
 
     public void ApplyTheme() => Invalidate();
 }

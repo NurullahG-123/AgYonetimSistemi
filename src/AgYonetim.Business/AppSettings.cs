@@ -15,6 +15,7 @@ public class AppSettings
     public string? GeminiApiKey { get; init; }
     public string GeminiModel { get; init; } = "gemini-flash-lite-latest";
     public int PingTimeoutMs { get; init; } = 1500;
+    public int SnmpTimeoutMs { get; init; } = 2000;
     public int AutoMonitorIntervalSeconds { get; init; } = 60;
 
     /// <summary>IP adresleri yapay zeka servisine gönderilsin mi? Varsayılan: hayır (gizlenir).</summary>
@@ -40,6 +41,7 @@ public class AppSettings
             GeminiApiKey = Get("Gemini:ApiKey") ?? Get("GEMINI_API_KEY"),
             GeminiModel = Get("Gemini:Model") ?? "gemini-flash-lite-latest",
             PingTimeoutMs = config.GetValue("Monitoring:PingTimeoutMs", 1500),
+            SnmpTimeoutMs = config.GetValue("Monitoring:SnmpTimeoutMs", 2000),
             AutoMonitorIntervalSeconds = config.GetValue("Monitoring:AutoMonitorIntervalSeconds", 60),
             ShareIpAddressesWithAi = config.GetValue("Gemini:ShareIpAddresses", false),
             IdleTimeoutMinutes = Math.Clamp(config.GetValue("Security:IdleTimeoutMinutes", 15), 0, 240)

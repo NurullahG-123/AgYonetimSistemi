@@ -69,12 +69,27 @@ public class SubnetService : ServiceBase<Subnet>
 
 public class DeviceService : ServiceBase<Device>
 {
+    private readonly DeviceRepository _devices;
     private readonly IRepository<Subnet> _subnets;
 
-    public DeviceService(IRepository<Device> repository, IRepository<Subnet> subnets, SecurityContext security)
+    public DeviceService(DeviceRepository repository, IRepository<Subnet> subnets, SecurityContext security)
         : base(repository, new DeviceValidator(), security, Permission.ViewInventory, Permission.EditInventory)
     {
+        _devices = repository;
         _subnets = subnets;
+    }
+
+    /// <summary>Topoloji haritasında sürüklenen cihazın konumunu saklar.</summary>
+    public void SaveMapPosition(int deviceId, double x, double y)
+    {
+        Security.Session.Demand(Permission.EditInventory);
+        Execute(() => _devices.UpdateMapPosition(deviceId, x, y));
+    }
+
+    public void ResetMapPositions()
+    {
+        Security.Session.Demand(Permission.EditInventory);
+        Execute(_devices.ResetMapPositions);
     }
 
     protected override string EntityName => "Cihaz";
@@ -103,6 +118,7 @@ public class DeviceService : ServiceBase<Device>
         e.Manufacturer = Trim(e.Manufacturer);
         e.Model = Trim(e.Model);
         e.Notes = Trim(e.Notes);
+        e.SnmpCommunity = Trim(e.SnmpCommunity);
     }
 
     protected override void CheckBusinessRules(Device e)

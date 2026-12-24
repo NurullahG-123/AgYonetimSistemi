@@ -18,6 +18,15 @@ public abstract class Device : BaseEntity, IMonitorable
     public DateTime? LastCheckedAt { get; set; }
     public long? LastLatencyMs { get; set; }
 
+    /// <summary>Port, CPU ve trafik bilgisi SNMP v2c ile okunsun mu?</summary>
+    public bool SnmpEnabled { get; set; }
+    public string? SnmpCommunity { get; set; }
+    public int SnmpPort { get; set; } = 161;
+
+    /// <summary>Topoloji haritasında elle verilen konum; boşsa otomatik yerleştirilir.</summary>
+    public double? MapX { get; set; }
+    public double? MapY { get; set; }
+
     public int LocationId { get; set; }
     public Location? Location { get; set; }
 
