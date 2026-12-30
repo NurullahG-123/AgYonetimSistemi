@@ -23,6 +23,7 @@ licenses.licx
 # Dışa aktarılan raporlar
 *.xlsx
 *.pdf
+!docs/NTP_Rapor_Ag_Yonetim_Sistemi.pdf
 
 # Kurulum paketi çıktıları
 publish/
